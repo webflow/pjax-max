@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createHead } from '../src/head.js';
+import { runScripts } from '../src/scripts.js';
 
 // happy-dom 20 doesn't run scripts unless asked. These are our own fixtures.
 Object.assign(window.happyDOM.settings, { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true });
 
 const page = (head, body = '') => new DOMParser().parseFromString(`<!doctype html><html><head>${head}</head><body>${body}</body></html>`, 'text/html');
-const merge = (incoming, options) => createHead(options)(incoming);
+// The merge returns the scripts it added, which Core runs.
+const merge = (incoming, options) => runScripts(createHead(options)(incoming));
 const keys = parent => [...parent.children].map(el => el.getAttribute('data-pjax-head'));
 const comments = parent => [...parent.childNodes].filter(node => node.nodeType === Node.COMMENT_NODE).map(node => node.textContent.trim());
 
@@ -18,6 +20,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   live('');
   window.__ran = 0;
+  window.__order = [];
 });
 
 describe('keyed elements', () => {
@@ -103,5 +106,97 @@ describe('scripts', () => {
 
     expect(create).not.toHaveBeenCalledWith('script');
     expect(document.querySelector('[data-pjax-head="tag"]').textContent).toContain('+ 1');
+  });
+});
+
+describe('script order', () => {
+  // happy-dom loads an external script without async or defer as it's
+  // inserted, and fires nothing for one whose URL it can't parse. That one
+  // stays pending, and each test says when it has loaded.
+  const PENDING = 'http://[';
+  const push = (n, attributes = '') => `<script${attributes}>window.__order.push(${n})</script>`;
+  const zone = (name, content) => `<!-- pjax-zone:${name} -->${content}<!-- /pjax-zone:${name} -->`;
+  const pending = () => document.querySelector('script[src]');
+
+  test('the merge returns the scripts it added, inert and in the page\'s order, with the view\'s where the view is', () => {
+    const view = document.createElement('script');
+    const scripts = createHead()(page(
+      `${push(2, ' data-pjax-head="b"')}${zone('a', push(1))}`,
+      `${zone('c', push(3))}<main data-router-wrapper><article data-router-view="home">${push(9)}</article></main>${zone('d', push(4))}`
+    ), [view]);
+
+    expect(scripts.map(script => (script === view ? 'view' : script.textContent.match(/\d/)[0]))).toEqual(['2', '1', '3', 'view', '4']);
+    expect(scripts.filter(script => script !== view).every(script => script.isConnected)).toBe(true);
+    expect(window.__order).toEqual([]);
+  });
+
+  test('is the page\'s document order, head first, keyed or in a zone', () => {
+    merge(page(
+      `${zone('a', push(1))}${push(2, ' data-pjax-head="b"')}`,
+      `${push(3, ' data-pjax-head="c"')}${zone('d', push(4))}`
+    ));
+
+    expect(window.__order).toEqual([1, 2, 3, 4]);
+  });
+
+  test.each([['loaded', 'load'], ['failed', 'error']])('an external script holds back the scripts after it until it has %s, which wait in place', (_, event) => {
+    merge(page('', zone('z', `<script src="${PENDING}"></script>${push(1)}${push(2)}`)));
+
+    expect(window.__order).toEqual([]);
+    expect(pending().nextSibling.outerHTML).toBe(push(1));
+
+    pending().dispatchEvent(new Event(event));
+
+    expect(window.__order).toEqual([1, 2]);
+  });
+
+  test('defer and module scripts run after the rest', () => {
+    merge(page('', zone('z', `<script type="module">window.__order.push(1)</script><script src="${PENDING}" defer></script><script src="${PENDING}"></script>${push(2)}`)));
+
+    expect(window.__order).toEqual([]);
+
+    document.querySelector('script[src]:not([defer])').dispatchEvent(new Event('load'));
+
+    expect(window.__order).toEqual([2, 1]);
+  });
+
+  test('a script that runs whenever it loads, or not at all, holds nothing back', () => {
+    merge(page('', zone('z', `<script src="${PENDING}" async></script><script src="${PENDING}" nomodule></script><script type="text/plain" src="${PENDING}"></script><script type="application/ld+json">{}</script>${push(1)}`)));
+
+    expect(window.__order).toEqual([1]);
+  });
+
+  test('a waiting script the next page keeps is left in place, and runs once', () => {
+    const head = createHead();
+    const incoming = zone('z', `<script src="${PENDING}"></script>${push(1)}`);
+
+    runScripts(head(page('', incoming)));
+    const external = pending();
+    const waiting = external.nextSibling;
+
+    runScripts(head(page('', incoming)));
+
+    expect(pending()).toBe(external);
+    expect(external.nextSibling).toBe(waiting);
+    expect(window.__order).toEqual([]);
+
+    external.dispatchEvent(new Event('load'));
+
+    expect(window.__order).toEqual([1]);
+  });
+
+  test('a waiting script the next page drops never runs', () => {
+    const head = createHead();
+
+    runScripts(head(page('', zone('z', `<script src="${PENDING}"></script>${push(1)}`))));
+    const external = pending();
+
+    runScripts(head(page('', zone('y', push(2)))));
+
+    expect(window.__order).toEqual([]);
+
+    external.dispatchEvent(new Event('load'));
+
+    expect(window.__order).toEqual([2]);
   });
 });

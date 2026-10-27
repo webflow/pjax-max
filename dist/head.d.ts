@@ -13,7 +13,11 @@
  *   a key only in the new page is appended
  * - `<!-- pjax-zone:NAME -->` … `<!-- /pjax-zone:NAME -->` blocks of sibling
  *   nodes, replaced as one block by the same rules
- * Added or replaced `<script>`s execute, unless `rerunScripts` is false.
+ * Added or replaced `<script>`s execute, unless `rerunScripts` is false,
+ * in the order a page load runs them: in document order, an external
+ * script holding back the scripts after it until it has loaded or failed,
+ * `defer` and module scripts after the rest, and `async` ones whenever
+ * they load. A script waiting its turn is in place, inert, until then.
  */
 
 export interface HeadOptions {
@@ -23,8 +27,12 @@ export interface HeadOptions {
   rerunScripts?: boolean;
 }
 
-/** What Core's `head` option takes: merges an incoming page's marked elements into the document. */
-export type Head = (page: Document) => void;
+/**
+ * What Core's `head` option takes: merges an incoming page's marked
+ * elements into the document, and returns the `<script>`s it added, inert,
+ * for Core to run: in the page's order, with `viewScripts` where the view is.
+ */
+export type Head = (page: Document, viewScripts?: HTMLScriptElement[]) => HTMLScriptElement[];
 
 /** The merge, with the default settings. */
 export const head: Head;

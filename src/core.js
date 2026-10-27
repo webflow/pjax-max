@@ -84,9 +84,11 @@ const createAnnouncer = () => {
  *   the Transition instance whose `in` brought the view in. `from`,
  *   `trigger` and `transition` are null on the first page.
  * - `head`: the merge from `pjax-max/head`, which keeps marked elements
- *   outside the wrapper in step with each page. Anything else is ignored.
- * - `runViewScripts`: execute the `<script>`s in each incoming view, in
- *   order, before the in half. Default false.
+ *   outside the wrapper in step with each page. Called once the incoming
+ *   view and its title are in, before `NAVIGATE_IN`; the scripts it adds
+ *   run then, as a page load runs them. Anything else is ignored.
+ * - `runViewScripts`: execute the `<script>`s in each incoming view, as a
+ *   page load runs them, before the in half. Default false.
  * - `manualScrollRestoration`: a link or `redirect()` starts at the URL's
  *   `#anchor` or the top, and back and forward return to where the page
  *   was left. A reload starts at the top. Default false, which leaves
@@ -483,14 +485,16 @@ export default class Core extends EventTarget {
         const Incoming = await renderer(page.slug);
         const to = new Incoming(page, wrap);
 
-        merge?.(page.page);
         left.added?.remove();
         to.add();
         left.added = to.view;
         to.update();
-        announcer.textContent = document.title;
 
-        if (runViewScripts) runScripts(to.view);
+        const viewScripts = runViewScripts ? [...to.view.querySelectorAll('script')] : [];
+        const scripts = merge?.(page.page, viewScripts);
+
+        runScripts(Array.isArray(scripts) ? scripts : viewScripts);
+        announcer.textContent = document.title;
 
         this.namespace = page.slug;
         scrollAfterSwap(to.view, from.view, where, undo ? undo.scroll : direction ? positions.get(index) : null);

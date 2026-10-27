@@ -1,5 +1,3 @@
-import { executableScript } from './scripts';
-
 /**
  * Keeps marked elements outside the wrapper in step with each incoming
  * page, in `<head>` and in `<body>` (anything inside `[data-router-wrapper]`
@@ -16,10 +14,24 @@ import { executableScript } from './scripts';
  * `<!-- pjax-zone:NAME -->` … `<!-- /pjax-zone:NAME -->` brackets sibling
  * nodes that are replaced as one block, by the same rules.
  *
- * Added or replaced `<script>`s execute, unless `rerunScripts` is false.
+ * Added or replaced `<script>`s go in inert, and the merge returns them
+ * for Core to run as a page load would: in the page's order, with
+ * `viewScripts` (the view's, when Core runs those too) where the view is.
+ * With `rerunScripts` false they're copied as they are, and don't run.
  */
 export function createHead({ attribute = 'data-pjax-head', rerunScripts = true } = {}) {
-  const copy = node => (node.tagName === 'SCRIPT' && rerunScripts ? executableScript(node) : document.importNode(node, true));
+  let added;
+
+  const copy = node => {
+    if (node.tagName !== 'SCRIPT' || !rerunScripts) return document.importNode(node, true);
+
+    const parsed = document.createElement('div');
+
+    parsed.innerHTML = node.outerHTML;
+    added.set(node, parsed.firstChild);
+
+    return parsed.firstChild;
+  };
 
   const between = zone => {
     const nodes = [];
@@ -99,9 +111,14 @@ export function createHead({ attribute = 'data-pjax-head', rerunScripts = true }
     }
   };
 
-  return incoming => {
+  return (incoming, viewScripts = []) => {
+    const view = incoming.querySelector('[data-router-view]');
+
+    added = new Map();
     sync(document.head, incoming.head);
     sync(document.body, incoming.body, '[data-router-wrapper]');
+
+    return [...incoming.querySelectorAll('script, [data-router-view]')].flatMap(el => (el === view ? viewScripts : added.get(el) ?? []));
   };
 }
 

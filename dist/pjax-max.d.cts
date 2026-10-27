@@ -283,10 +283,12 @@ export interface CoreOptions<D extends ViewData = ViewData> {
   /**
    * The merge from `pjax-max/head`, which keeps marked elements outside the
    * wrapper in step with each page, in `<head>` and `<body>`:
-   * `import { head } from 'pjax-max/head'`. Anything else is ignored.
+   * `import { head } from 'pjax-max/head'`. Called once the incoming view
+   * and its title are in, before `NAVIGATE_IN`; the scripts it adds run
+   * then, as a page load runs them. Anything else is ignored.
    */
-  head?: (page: Document) => void;
-  /** Execute the `<script>`s in each incoming view, in order, before the in half. Default false. */
+  head?: (page: Document, viewScripts: HTMLScriptElement[]) => HTMLScriptElement[] | void;
+  /** Execute the `<script>`s in each incoming view, as a page load runs them, before the in half. Default false. */
   runViewScripts?: boolean;
   /**
    * Take over scrolling: a link or `redirect()` starts at the URL's

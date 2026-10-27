@@ -1,6 +1,6 @@
 # pjax-max
 
-A lightweight (~5.1KB gzipped), zero-dependency PJAX library for page transitions. Navigate between pages without full reloads, with full control over transition animations.
+A lightweight (~5.4KB gzipped), zero-dependency PJAX library for page transitions. Navigate between pages without full reloads, with full control over transition animations.
 
 Built on top of the browser's native History API, Fetch API, and EventTarget.
 
@@ -727,7 +727,7 @@ const core = new Core({
 });
 ```
 
-It is a separate module (about 0.8KB gzipped), so a site that doesn't merge doesn't load it. `head: true` is ignored, and the [diagnostics](#debugging) say so. With the `<script>` build, load `dist/head.global.js` and pass `PjaxMaxHead.head`.
+It is a separate module (about 0.9KB gzipped), so a site that doesn't merge doesn't load it. `head: true` is ignored, and the [diagnostics](#debugging) say so. With the `<script>` build, load `dist/head.global.js` and pass `PjaxMaxHead.head`.
 
 Mark the elements you want kept in sync with `data-pjax-head`, giving each a stable key:
 
@@ -750,6 +750,17 @@ For groups of arbitrary nodes that have no single wrapping element, use zone mar
 ```
 
 Zones work in both `<head>` and `<body>`. Anything inside `data-router-wrapper` is excluded from body reconciliation, since that's the view's job.
+
+Scripts the merge adds or replaces run once the new view is in, in the order a load of the page runs them: in document order, head first. An external script holds back the scripts after it until it has loaded or failed, `defer` and module scripts run after the rest, and `async` ones run whenever they load. So a library and the code that uses it can sit together before `</body>`:
+
+```html
+<!-- pjax-zone:slider -->
+<script src="https://cdn.example.com/slider.js"></script>
+<script>new Slider('.slider');</script>
+<!-- /pjax-zone:slider -->
+```
+
+A script whose markup is the same on both pages doesn't run again. A zone is replaced as one block, though, so a change anywhere in it runs every script in it again, a library included: give a library that every page loads a zone or a key of its own, and the code that differs between pages another.
 
 `createHead()` makes the merge with settings of your own:
 
@@ -777,7 +788,9 @@ const core = new Core({
 });
 ```
 
-Scripts execute after the view is in the DOM and before the in transition plays. It is off by default because most sites are better served by initialising from `onEnter` or a Renderer hook — a script that runs on every visit to a page will also run again on every *return* to it, which is rarely what inline page scripts expect.
+Scripts execute after the view is in the DOM and before the in transition plays, in the order a load of the page runs them: an external script holds back the scripts after it until it has loaded or failed, `defer` and module scripts run after the rest, and `async` ones run whenever they load. With the head merge, they take their place among the scripts it adds, after the head's and before the ones after the view, so a view's script can use a library from a head zone.
+
+It is off by default because most sites are better served by initialising from `onEnter` or a Renderer hook — a script that runs on every visit to a page will also run again on every *return* to it, which is rarely what inline page scripts expect.
 
 ## Disabling PJAX on Links
 

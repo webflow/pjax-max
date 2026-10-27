@@ -121,6 +121,8 @@ core.destroy();
 
 new Core();
 new Core({ head });
+new Core({ head: page => { document.documentElement.lang = page.documentElement.lang; } });
+const merged: HTMLScriptElement[] = head(document, [document.createElement('script')]);
 new Core({ debug });
 new Core({ debug: createDebug({ stall: 5000 }) });
 new Core({ debug: location.hostname === 'localhost' && debug });

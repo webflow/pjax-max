@@ -65,7 +65,7 @@
     "build": "npm run clean && tsup",
     "watch": "tsup --watch",
     "test": "vitest run && tsc -p test/types",
-    "test:browser": "npm run build && node test/browser.mjs",
+    "test:browser": "npm run build && node test/browser.mjs && node test/head-scripts.mjs",
     "check": "npx --yes publint && npx --yes @arethetypeswrong/cli --pack . --profile node16",
     "test:watch": "vitest"
   },
