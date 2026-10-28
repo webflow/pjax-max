@@ -1,0 +1,101 @@
+{
+  "name": "pjax-max",
+  "version": "5.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Lightweight PJAX library for page transitions",
+  "homepage": "https://pjax-max.js.org",
+  "source": "src/pjax-max.js",
+  "main": "./dist/pjax-max.cjs",
+  "module": "./dist/pjax-max.js",
+  "types": "./dist/pjax-max.d.ts",
+  "unpkg": "./dist/pjax-max.global.js",
+  "jsdelivr": "./dist/pjax-max.global.js",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/pjax-max.d.ts",
+        "default": "./dist/pjax-max.js"
+      },
+      "require": {
+        "types": "./dist/pjax-max.d.cts",
+        "default": "./dist/pjax-max.cjs"
+      },
+      "default": "./dist/pjax-max.js"
+    },
+    "./debug": {
+      "import": {
+        "types": "./dist/debug.d.ts",
+        "default": "./dist/debug.js"
+      },
+      "require": {
+        "types": "./dist/debug.d.cts",
+        "default": "./dist/debug.cjs"
+      },
+      "default": "./dist/debug.js"
+    },
+    "./head": {
+      "import": {
+        "types": "./dist/head.d.ts",
+        "default": "./dist/head.js"
+      },
+      "require": {
+        "types": "./dist/head.d.cts",
+        "default": "./dist/head.cjs"
+      },
+      "default": "./dist/head.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "dist",
+    "skills"
+  ],
+  "contributors": [
+    {
+      "name": "Josh Kirk",
+      "email": "joshgkirk@gmail.com",
+      "url": "https://x.com/joshgkirk"
+    }
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "npm run clean && tsup",
+    "watch": "tsup --watch",
+    "test": "vitest run && tsc -p test/types",
+    "test:browser": "npm run build && node test/browser.mjs",
+    "check": "npx --yes publint && npx --yes @arethetypeswrong/cli --pack . --profile node16",
+    "test:watch": "vitest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webflow/wf-pjax-max.git"
+  },
+  "keywords": [
+    "pjax",
+    "page-transitions",
+    "transitions",
+    "spa",
+    "navigation",
+    "prefetch",
+    "ajax",
+    "javascript",
+    "library"
+  ],
+  "bugs": {
+    "url": "https://github.com/webflow/wf-pjax-max/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "gsap": "^3.15.0",
+    "happy-dom": "^20.14.5",
+    "playwright-core": "^1.63.0",
+    "tsup": "^8.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.11"
+  }
+}
