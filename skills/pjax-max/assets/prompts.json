@@ -1,0 +1,42 @@
+{
+  "library": "pjax-max",
+  "about": "Prompts for a person to hand to a coding agent. The docs site and the README show them by id, word for word. Text in [brackets] is for the person to replace. `proven` is the date the prompt last passed a run by a fresh agent that had only the published package; a prompt without one isn't shown.",
+  "prompts": [
+    {
+      "id": "add",
+      "title": "Add page transitions",
+      "text": "Add page transitions to this site with pjax-max. If it isn't installed, install pjax-max and gsap. Then read node_modules/pjax-max/skills/pjax-max/SKILL.md and follow it: set the pages up as it describes, and use its Mask recipe as the default transition, with an entrance on every page. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked.",
+      "proven": "2026-10-07"
+    },
+    {
+      "id": "recipe-slide",
+      "title": "Add the Slide transition",
+      "text": "Add pjax-max's Slide transition to this site: for back and forward, and for the links I point out. Read node_modules/pjax-max/skills/pjax-max/SKILL.md first. Copy its Slide recipe as written and change only what it tells you to adapt. Other links get the skill's default: tell me which links get what. Before you call it done, verify it in a browser against the skill's checklist, back and forward included, and tell me what you checked.",
+      "proven": "2026-10-07"
+    },
+    {
+      "id": "recipe-instant",
+      "title": "Add the Instant transition",
+      "text": "Make navigation on this site instant with pjax-max's Instant transition: pages that are already loaded swap at the click, and each page's entrance still plays. Read node_modules/pjax-max/skills/pjax-max/SKILL.md first, copy its Instant recipe as written, changing only what it tells you to adapt, and prefetch links on hover. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked.",
+      "proven": null
+    },
+    {
+      "id": "recipe-overlap",
+      "title": "Add the Overlap transition",
+      "text": "Add pjax-max's Overlap transition to this site, for the links I point out: the next page opens as a card over this one, then grows to fill the screen. Read node_modules/pjax-max/skills/pjax-max/SKILL.md first. Copy its Overlap recipe as written and change only what it tells you to adapt. Other links get the skill's default: tell me which links get what. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked.",
+      "proven": "2026-10-07"
+    },
+    {
+      "id": "match",
+      "title": "Match a reference",
+      "text": "I want this site's page transitions to feel like this: [a link, a video, or your own description]. Read node_modules/pjax-max/skills/pjax-max/SKILL.md first. Before you change anything else, write the transition spec it describes to transition-spec.md, then build the closest recipe in its catalog without waiting, unless the skill says to ask. If nothing there fits, say so before writing anything new. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked.",
+      "proven": "2026-10-07"
+    },
+    {
+      "id": "fix",
+      "title": "Fix a transition",
+      "text": "A page transition on this site is misbehaving: [what you see]. Read node_modules/pjax-max/skills/pjax-max/references/verify.md. Make sure pjax-max's diagnostics are on (they may already be), reproduce the problem in a browser, read what the console says, and fix the cause that the matching section names. If the code came from a recipe in the guide, compare it with the shipped recipe before changing anything. Tell me what was wrong and how you confirmed the fix.",
+      "proven": "2026-10-07"
+    }
+  ]
+}
