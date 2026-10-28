@@ -1,0 +1,76 @@
+/* The fixture's own looks. What the recipes need is in recipes/page.css. */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 400 17px/1.55 system-ui, sans-serif;
+}
+
+a { color: inherit; }
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 32px;
+}
+
+.site-header nav {
+  display: flex;
+  gap: 24px;
+}
+
+.site-header a { text-decoration: none; }
+.site-header [aria-current] { text-decoration: underline; }
+
+[data-router-view] {
+  padding-inline: 32px;
+  padding-bottom: 96px;
+}
+
+h1 {
+  margin: 64px 0 24px;
+  font-size: clamp(56px, 12vw, 200px);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.lede {
+  max-width: 44ch;
+  margin: 0 0 48px;
+  font-size: 22px;
+  color: var(--muted);
+}
+
+.try {
+  display: grid;
+  gap: 12px;
+  max-width: 44ch;
+  margin: 0 0 96px;
+  padding: 0;
+  list-style: none;
+}
+
+.try a {
+  display: block;
+  padding: 14px 18px;
+  border: 1px solid var(--rule);
+  text-decoration: none;
+}
+
+.try a:hover { border-color: var(--ink); }
+
+.filler {
+  max-width: 60ch;
+  margin: 0 0 32px;
+  color: var(--muted);
+}
+
+.site-footer {
+  margin-top: 96px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+}

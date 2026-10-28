@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="ink" style="--bg: #146ef5">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    document.documentElement.classList.add('js-loading');
+    setTimeout(() => document.documentElement.classList.remove('js-loading'), 3000);
+  </script>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .js-loading [data-entrance],
+      .js-loading [data-split] { visibility: hidden; }
+    }
+  </style>
+  <title>About</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../skills/pjax-max/recipes/page.css">
+  <link rel="stylesheet" href="site.css">
+  <script type="importmap">
+    { "imports": { "pjax-max": "/dist/pjax-max.js", "pjax-max/debug": "/dist/debug.js", "gsap": "/node_modules/gsap/index.js" } }
+  </script>
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a href="index.html" data-prefetch="hover">Recipes</a>
+    <nav>
+      <a href="about.html" data-prefetch="hover" aria-current="page">About</a>
+      <a href="work.html" data-prefetch="hover">Work</a>
+    </nav>
+  </header>
+
+  <main data-router-wrapper>
+    <article data-router-view="about" data-theme="ink" data-router-data='{"theme":"ink","backgroundColor":"#146ef5"}'>
+      <h1 data-split>About, in another color</h1>
+      <p class="lede" data-entrance>A page of another color. The mask takes it before the views swap, so the cut shows nothing.</p>
+
+      <ul class="try">
+        <li data-entrance><a id="to-work-mask" href="work.html" data-prefetch="hover">Work, by Mask (the default)</a></li>
+        <li data-entrance><a id="to-work-slide" href="work.html" data-transition="slide" data-prefetch="hover">Work, by Slide</a></li>
+        <li data-entrance><a id="to-home-instant" href="index.html" data-transition="instant" data-prefetch="hover">Home, by Instant</a></li>
+      </ul>
+
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <footer class="site-footer" data-entrance>The footer is inside the view: it scrolls with its page, so it travels with it.</footer>
+    </article>
+  </main>
+
+  <div class="backdrop" aria-hidden="true"><div class="mask"></div></div>
+</body>
+</html>

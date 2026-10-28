@@ -1,0 +1,212 @@
+/*
+ * The page the recipes expect. Bring these rules into the site's own
+ * stylesheet and keep its values (the header's height, its palette); what
+ * matters is which layer paints the page's color, and what's on top of what.
+ * Whatever the recipes move or fade has its will-change here, from its first
+ * paint, and keeps it: nothing takes it off (house rule 28).
+ */
+
+:root {
+  --header-h: 64px;
+  /* The page's color. The server sets it per page on <html style="--bg: …">,
+     and paint() (entrance.js) sets it from the incoming view's data. */
+  --bg: #fff;
+}
+
+/* The ink a theme gives the type. layers.js tweens these on the header.
+   A theme is on <html>, on each view, and on the mask, and each sets its
+   own: data-theme="" included. A view with none would take <html>'s, which
+   is the next page's once the views swap, while it's still on screen. */
+:root,
+[data-theme] {
+  --ink: #080808;
+  --rule: rgb(8 8 8 / 0.16);
+  --muted: rgb(8 8 8 / 0.6);
+  /* The wash a veil lays over a view as another comes over it (Slide):
+     light over a light page, dark over a dark one. */
+  --veil: rgb(216 216 216 / 0.5);
+}
+
+/* A theme only sets ink. */
+[data-theme='ink'] {
+  --ink: #fff;
+  --rule: rgb(255 255 255 / 0.2);
+  --muted: rgb(255 255 255 / 0.6);
+  --veil: rgb(8 8 8 / 0.5);
+}
+
+/* The page's color is <html>'s. Views have no background of their own, so
+   a mask in the next page's color can be cut, not faded, over a new view. */
+html {
+  /* A pinned view leaves the flow: the scrollbar's space stays put. */
+  scrollbar-gutter: stable;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* No background and no transition: it stays put while the page's color
+   changes under it. */
+.site-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: var(--header-h);
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* The wrapper. A view sliding in from the side mustn't widen the page. */
+[data-router-wrapper] {
+  position: relative;
+  overflow-x: clip;
+}
+
+/* A layer of its own: Slide moves both views and Overlap scales the one it
+   brings in, each cut to what of it is seen while it moves (.view-cut,
+   below), and they fix the one they leave where it is. So it's the box
+   anything fixed in it is placed in: what keeps to the screen in a view is
+   sticky instead, or outside the wrapper. */
+[data-router-view] {
+  position: relative;
+  min-height: 100svh;
+  padding-top: var(--header-h);
+  color: var(--ink);
+  will-change: transform;
+}
+
+/* A view a transition moves (Overlap's card, Slide's two views), cut to
+   what of it is seen, so that's all that moves, not the whole page
+   (layers.js: pin() and screenful()): a box that scrolls, scrolled within
+   itself to where the screen is on the page, its top, an #anchor, or where
+   back and forward left it. A box that scrolls insets what sticks in it by
+   its own padding, where the screen has none: so the view's padding at the
+   top is a block as tall instead, laid out the same, and what sticks in it
+   is where it is on the screen. */
+.view-cut {
+  overflow: hidden;
+  padding-top: 0;
+}
+
+.view-cut::before {
+  content: '';
+  display: block;
+  height: var(--header-h);
+}
+
+/* What enters rises and fades in (entrance.js), on a layer of its own. */
+[data-entrance] {
+  will-change: transform;
+}
+
+/* A headline marked data-split, once entrance.js has split it: each word
+   kept whole on its line, and each glyph a box of its own, to move, on a
+   layer of its own. The glyphs turn in the headline's perspective, which
+   entrance.js gives it from the timings while they move: the headline and
+   each word keep them in three dimensions for it. */
+[data-split] {
+  transform-style: preserve-3d;
+}
+
+.word {
+  display: inline-block;
+  vertical-align: top;
+  transform-style: preserve-3d;
+}
+
+.char {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* A glyph in a box of its own can't be kerned, or joined in a ligature, so
+   the headline is set that way before it's split too. Otherwise the split
+   rewraps it, and the page moves under a scroll that's just been restored.
+   Only when motion is welcome: without it, nothing is split. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-split] {
+    font-kerning: none;
+    font-variant-ligatures: none;
+  }
+}
+
+/* The page's color behind the header: over the page, under the header, and
+   as tall as it. While two pages share the screen, it keeps the old one's
+   color, and the mask, cut down to it, brings the new one's in with its
+   page (headerMask(), in layers.js). */
+.backdrop {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 95;
+  height: var(--header-h);
+  background: var(--bg);
+  pointer-events: none;
+}
+
+/* A screen of the next page's color, over the page and the backdrop, under
+   the header. Fixed to the screen, not the backdrop it sits in. Its color
+   and theme come from that page's data. A layer of its own: Mask fades it,
+   and the others cut it down to the header and slide or scale it there
+   (Overlap frame by frame, with quickSetter()). */
+.mask {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Slide only (slide.js). Its veil over the view it leaves, which comes up
+   as the new view comes over it: what's under it washed and blurred. On the
+   screen, not in that view: the slide moves the view, which would make it
+   the box a fixed layer is placed in, and the veil would slide away with it.
+   Over the old view and under the new one, by its place in the document. */
+.slide-veil {
+  position: fixed;
+  inset: 0;
+  background: var(--veil);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+/* Overlap only (overlap.js). Its blur over the view it leaves: a backdrop
+   filter, rather than a filter on the view, which would fade the view's
+   edges to transparent. On the screen, not in that view, where anything with
+   a z-index of its own would be over it, and sharp: over the old view and
+   under the new one, by its place in the document. */
+.overlap-blur {
+  position: fixed;
+  inset: 0;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+/* And the edge of the view it brings in: a card, until it has grown to fill
+   the screen. Over a page of its own color, only its edge says where it
+   ends: a rule round it, and the shadow a card throws. It fades in with the
+   page's entrance, and is whole by the time the card is all but full size,
+   so it's a layer of its own, the card's size and scaled with it frame by
+   frame (overlap.js lays it on the card), and faded: on the view, a change
+   to it would paint the whole view again. Over the old view and its blur,
+   under the card. */
+.overlap-edge {
+  position: fixed;
+  inset: 0 0 auto;
+  outline: 2px solid var(--rule);
+  box-shadow: 0 30px 60px rgb(0 0 0 / 0.16), 0 8px 16px rgb(0 0 0 / 0.08);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+

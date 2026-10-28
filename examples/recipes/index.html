@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" data-theme="ink" style="--bg: #080808">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    // Hide everything that enters until main.js has hidden it itself, and
+    // lifts this; never for more than 3s, in case it fails.
+    document.documentElement.classList.add('js-loading');
+    setTimeout(() => document.documentElement.classList.remove('js-loading'), 3000);
+  </script>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .js-loading [data-entrance],
+      .js-loading [data-split] { visibility: hidden; }
+    }
+  </style>
+  <title>Home</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../skills/pjax-max/recipes/page.css">
+  <link rel="stylesheet" href="site.css">
+  <script type="importmap">
+    { "imports": { "pjax-max": "/dist/pjax-max.js", "pjax-max/debug": "/dist/debug.js", "gsap": "/node_modules/gsap/index.js" } }
+  </script>
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a href="index.html" data-prefetch="hover" aria-current="page">Recipes</a>
+    <nav>
+      <a href="about.html" data-prefetch="hover">About</a>
+      <a href="work.html" data-prefetch="hover">Work</a>
+    </nav>
+  </header>
+
+  <main data-router-wrapper>
+    <article data-router-view="home" data-theme="ink" data-router-data='{"theme":"ink","backgroundColor":"#080808"}'>
+      <h1 data-split>Every recipe, running</h1>
+      <p class="lede" data-entrance>Each link below goes to the same page by a different recipe. Back and forward always slide.</p>
+
+      <ul class="try">
+        <li data-entrance><a id="to-about-mask" href="about.html" data-prefetch="hover">About, by Mask (the default)</a></li>
+        <li data-entrance><a id="to-about-slide" href="about.html" data-transition="slide" data-prefetch="hover">About, by Slide</a></li>
+        <li data-entrance><a id="to-about-overlap" href="about.html" data-transition="overlap" data-prefetch="hover">About, by Overlap</a></li>
+        <li data-entrance><a id="to-about-instant" href="about.html" data-transition="instant" data-prefetch="hover">About, by Instant</a></li>
+        <li data-entrance><a id="to-work-cold" href="work.html" data-transition="instant">Work, by Instant, not prefetched</a></li>
+      </ul>
+
+      <p class="filler" data-entrance>Scroll down before you click, to see a pinned view hold its place while the next page starts at the top.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler">Filler, so the page scrolls.</p>
+      <p class="filler"><a id="to-about-low" href="about.html" data-transition="slide" data-prefetch="hover">About, by Slide, from down here</a></p>
+      <footer class="site-footer" data-entrance>The footer is inside the view: it scrolls with its page, so it travels with it.</footer>
+    </article>
+  </main>
+
+  <!-- Persistent layers, outside the wrapper so they survive every swap -->
+  <div class="backdrop" aria-hidden="true"><div class="mask"></div></div>
+</body>
+</html>
