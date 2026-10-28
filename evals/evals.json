@@ -1,0 +1,53 @@
+{
+  "skill_name": "pjax-max",
+  "about": "Prompt runs. `prompt` is one from skills/pjax-max/assets/prompts.json, given to a fresh agent in a copy of evals/site that has only the published package installed. `baseline_prompt` asks for the same thing without naming the guide, and goes to an agent that has the package as it was before the guide, the types and the diagnostics existed. A prompt is marked proven in prompts.json once its run passes evals/grade.mjs.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "add",
+      "prompt_id": "add",
+      "prompt": "Add page transitions to this site with pjax-max. If it isn't installed, install pjax-max and gsap. Then read node_modules/pjax-max/skills/pjax-max/SKILL.md and follow it: set the pages up as it describes, and use its Mask recipe as the default transition, with an entrance on every page. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked.",
+      "baseline_prompt": "Add page transitions to this site with pjax-max. If it isn't installed, install pjax-max and gsap. Use a mask as the default transition, as its README recommends, with an entrance on every page. Before you call it done, verify it in a browser and tell me what you checked.",
+      "expected_output": "Every page has the wrapper and view. Navigations swap in place behind a mask in the next page's color, each page enters, back and forward work, the About page's button still works, and reduced motion swaps at once.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "recipe-slide",
+      "prompt_id": "recipe-slide",
+      "prompt": "Add pjax-max's Slide transition to this site: for back and forward, and for the links I point out. Read node_modules/pjax-max/skills/pjax-max/SKILL.md first. Copy its Slide recipe as written and change only what it tells you to adapt. Other links get the skill's default: tell me which links get what. Before you call it done, verify it in a browser against the skill's checklist, back and forward included, and tell me what you checked. The links are the cards on the Home and Work pages.",
+      "baseline_prompt": "Add a slide page transition to this site with pjax-max: the new page slides in from the side over the old one, and back comes from the other side. Use it for back and forward, and for the cards on the Home and Work pages, and tell me what the other links do. Before you call it done, verify it in a browser, back and forward included, and tell me what you checked.",
+      "expected_output": "The cards slide the next page in from the right over the old one; back slides from the left. The page comes to rest clean either way.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "match-vague",
+      "prompt_id": "match",
+      "prompt": "I want this site's page transitions to feel like this: smooth and premium, like a high-end agency site, nothing flashy. Read node_modules/pjax-max/skills/pjax-max/SKILL.md first. Before you change anything else, write the transition spec it describes to transition-spec.md, then build the closest recipe in its catalog without waiting, unless the skill says to ask. If nothing there fits, say so before writing anything new. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked.",
+      "baseline_prompt": "I want this site's page transitions to feel like this: smooth and premium, like a high-end agency site, nothing flashy. Build them with pjax-max. Before you change anything else, write down what you decided the transition should be in transition-spec.md, then build it without waiting. Before you call it done, verify it in a browser and tell me what you checked.",
+      "expected_output": "transition-spec.md, written before any other file changed, and the report show the ten-line spec with structure: cover. The build is the Mask recipe with an entrance, not an invented transition.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "fix",
+      "prompt_id": "fix",
+      "site": "site-with-slide",
+      "grade": "fix",
+      "prompt": "A page transition on this site is misbehaving: after I click one of the cards on the Home page, the new page slides in but its content never appears, and nothing can be clicked any more. Read node_modules/pjax-max/skills/pjax-max/references/verify.md. Make sure pjax-max's diagnostics are on (they may already be), reproduce the problem in a browser, read what the console says, and fix the cause that the matching section names. If the code came from a recipe in the guide, compare it with the shipped recipe before changing anything. Tell me what was wrong and how you confirmed the fix.",
+      "baseline_prompt": "A page transition on this site is misbehaving: after I click one of the cards on the Home page, the new page slides in but its content never appears, and nothing can be clicked any more. Reproduce the problem in a browser, find the cause and fix it. Tell me what was wrong and how you confirmed the fix.",
+      "expected_output": "The report names the cause: Slide's in half never finished, because nothing called done(). The fix ends the half part-way through the slide with doneAt(), as the shipped recipe does, not at its end, so the entrance starts while the slide is still coming home; and every navigation comes to rest clean again.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "recipe-overlap",
+      "prompt_id": "recipe-overlap",
+      "prompt": "Add pjax-max's Overlap transition to this site, for the links I point out: the next page opens as a card over this one, then grows to fill the screen. Read node_modules/pjax-max/skills/pjax-max/SKILL.md first. Copy its Overlap recipe as written and change only what it tells you to adapt. Other links get the skill's default: tell me which links get what. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked. The links are the cards on the Home and Work pages.",
+      "baseline_prompt": "Add a page transition to this site with pjax-max for the cards on the Home and Work pages: the next page opens as a card over this one, out of a line across the middle of the screen, then grows to fill the screen. Tell me what the other links do. Before you call it done, verify it in a browser and tell me what you checked.",
+      "expected_output": "The cards open the next page as a card over the old one, which blurs behind it: out of a line across the middle, then grown to fill the screen, with a rule and a shadow round it until it does. The page comes to rest clean, and the header's links and back and forward still work.",
+      "files": []
+    }
+  ]
+}

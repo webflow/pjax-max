@@ -1,0 +1,188 @@
+* { box-sizing: border-box; }
+
+:root {
+  --header-h: 72px;
+  /* The page's color. Each page sets it on <html style="--bg: …">, and
+     paint() (transitions/entrance.js) sets it from the incoming view's data. */
+  --bg: #fff;
+}
+
+/* A theme only sets ink, the color of a page's type. It's on <html> and on
+   each view, so a view that shares the screen with another keeps its own. */
+:root,
+[data-theme='light'] {
+  --ink: #111;
+  --muted: rgb(17 17 17 / 0.8);
+  /* The wash Slide's veil lays over the view it leaves. */
+  --veil: rgb(216 216 216 / 0.5);
+}
+
+[data-theme='dark'] {
+  --ink: #fff;
+  --muted: rgb(255 255 255 / 0.8);
+  --veil: rgb(8 8 8 / 0.5);
+}
+
+/* The page's color is <html>'s. Views have no background of their own. */
+html {
+  /* A pinned view leaves the flow: the scrollbar's space stays put. */
+  scrollbar-gutter: stable;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  margin: 0;
+  font: 400 18px/1.6 system-ui, sans-serif;
+}
+
+a { color: inherit; }
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-h);
+  padding: 0 40px;
+  background: #fff;
+  color: #111;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.header__logo {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.header__nav {
+  display: flex;
+  gap: 28px;
+}
+
+.header__nav a { text-decoration: none; }
+.header__nav a[aria-current='page'] { text-decoration: underline; }
+
+/* The wrapper. A view sliding in from the side mustn't widen the page. */
+[data-router-wrapper] {
+  position: relative;
+  overflow-x: clip;
+}
+
+/* A view fills the screen under the header, so that two views sharing the
+   screen each cover it. */
+[data-router-view] {
+  position: relative;
+  min-height: calc(100svh - var(--header-h));
+  color: var(--ink);
+}
+
+.content {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 96px 40px 160px;
+}
+
+.hero__title {
+  margin: 0 0 24px;
+  font-size: clamp(48px, 9vw, 128px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+/* Dimmed with its color, not with opacity: the page's entrance animates
+   opacity, and hands it back when it's done. */
+.hero__lede {
+  max-width: 40ch;
+  margin: 0 0 56px;
+  font-size: 24px;
+  color: var(--muted);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 24px;
+  margin: 0 0 96px;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: block;
+  min-height: 220px;
+  padding: 24px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+.card__title {
+  display: block;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.details {
+  max-width: 60ch;
+  margin: 0 0 96px;
+}
+
+.details__toggle {
+  padding: 12px 20px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.details__panel {
+  margin-top: 24px;
+}
+
+.details__panel[hidden] { display: none; }
+
+.prose p {
+  max-width: 60ch;
+  margin: 0 0 24px;
+}
+
+.footer {
+  padding: 40px;
+  font-size: 15px;
+  background: #111;
+  color: #fff;
+}
+
+/* A screen of a page's color, fixed over the page and under the header.
+   The transitions look it up. The header has a background of its own, so
+   Slide never shows it. */
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  visibility: hidden;
+  opacity: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  pointer-events: none;
+}
+
+/* Slide's veil over the view it leaves, which comes up as the new view
+   comes over it. On the screen, over the old view and under the new one,
+   by its place in the document. */
+.slide-veil {
+  position: fixed;
+  inset: 0;
+  background: var(--veil);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}

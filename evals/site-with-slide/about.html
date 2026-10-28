@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-theme="light" style="--bg: #f4efe6">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About · Northwind Studio</title>
+  <link rel="icon" href="data:,">
+  <script>
+    document.documentElement.classList.add('js-loading');
+    setTimeout(() => document.documentElement.classList.remove('js-loading'), 3000);
+  </script>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .js-loading [data-entrance] { visibility: hidden; }
+    }
+  </style>
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <header class="header">
+    <a class="header__logo" href="/" data-prefetch="hover">Northwind</a>
+    <nav class="header__nav" data-pjax-head="nav">
+      <a href="/" data-prefetch="hover">Home</a>
+      <a href="/about.html" aria-current="page" data-prefetch="hover">About</a>
+      <a href="/work.html" data-prefetch="hover">Work</a>
+    </nav>
+  </header>
+
+  <main data-router-wrapper>
+    <div data-router-view="about" data-theme="light" data-router-data='{"theme":"light","backgroundColor":"#f4efe6"}'>
+      <div class="content">
+        <h1 class="hero__title" data-entrance>Four people, one room.</h1>
+        <p class="hero__lede" data-entrance>We started Northwind in 2019 to make the kind of work we wanted to hire someone for.</p>
+
+        <div class="details" data-entrance>
+          <button class="details__toggle" type="button" aria-expanded="false" aria-controls="more">More about us</button>
+          <div class="details__panel" id="more" hidden>
+            <p>Ada designs, Sam writes code, Lin runs projects and Kofi does a bit of everything.</p>
+          </div>
+        </div>
+
+        <div class="prose" data-entrance>
+          <p>We are based in Rotterdam and work with clients everywhere.</p>
+          <p>We take on about six projects a year.</p>
+          <p>We don't pitch for free, and we don't hand work off.</p>
+          <p>See <a href="/work.html" data-prefetch="hover">what we've made</a>, or go <a href="/" data-prefetch="hover">back to the start</a>.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">© <span class="footer__year"></span> Northwind Studio · <a href="mailto:hello@northwind.example">hello@northwind.example</a></footer>
+
+  <div class="mask" aria-hidden="true"></div>
+</body>
+</html>

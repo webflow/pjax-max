@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-theme="dark" style="--bg: #0b0b0b">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Northwind Studio</title>
+  <link rel="icon" href="data:,">
+  <script>
+    document.documentElement.classList.add('js-loading');
+    setTimeout(() => document.documentElement.classList.remove('js-loading'), 3000);
+  </script>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .js-loading [data-entrance] { visibility: hidden; }
+    }
+  </style>
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <header class="header">
+    <a class="header__logo" href="/" data-prefetch="hover">Northwind</a>
+    <nav class="header__nav" data-pjax-head="nav">
+      <a href="/" aria-current="page" data-prefetch="hover">Home</a>
+      <a href="/about.html" data-prefetch="hover">About</a>
+      <a href="/work.html" data-prefetch="hover">Work</a>
+    </nav>
+  </header>
+
+  <main data-router-wrapper>
+    <div data-router-view="home" data-theme="dark" data-router-data='{"theme":"dark","backgroundColor":"#0b0b0b"}'>
+      <div class="content">
+        <h1 class="hero__title" data-entrance>Brands that move.</h1>
+        <p class="hero__lede" data-entrance>Northwind is a small studio making identities and websites for companies that want to be noticed.</p>
+
+        <ul class="cards">
+          <li data-entrance><a class="card" href="/work.html" data-transition="slide" data-prefetch="hover"><span class="card__title">Selected work</span> Six projects from the last two years.</a></li>
+          <li data-entrance><a class="card" href="/about.html" data-transition="slide" data-prefetch="hover"><span class="card__title">About the studio</span> Four people, one room, a lot of coffee.</a></li>
+          <li data-entrance><a class="card" href="https://example.com/">Our newsletter<br>(another site)</a></li>
+        </ul>
+
+        <div class="prose" data-entrance>
+          <p>We work in small teams, on one project at a time, with the people who make the decisions.</p>
+          <p>Most of what we make is for the web, and most of it moves.</p>
+          <p>We write our own code and keep it small.</p>
+          <p>We like long relationships and short meetings.</p>
+          <p>If that sounds right, have a look at the work.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">© <span class="footer__year"></span> Northwind Studio · <a href="mailto:hello@northwind.example">hello@northwind.example</a></footer>
+
+  <div class="mask" aria-hidden="true"></div>
+</body>
+</html>
