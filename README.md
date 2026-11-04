@@ -10,7 +10,7 @@ Built on top of the browser's native History API, Fetch API, and EventTarget.
 
 Everything an AI coding agent needs to use pjax-max well ships in the package:
 
-- **The guide**, `node_modules/pjax-max/skills/pjax-max/`: how to set a page up, how to turn a description or a reference site into one of the proven transition recipes, and how to verify the result in a browser. It is an [Agent Skill](https://agentskills.io), so it can also be installed for your agent with `npx skills add webflow/wf-pjax-max`.
+- **The guide**, `node_modules/pjax-max/skills/pjax-max/`: how to set a page up, how to turn a description or a reference site into one of the proven transition recipes, and how to verify the result in a browser. It is an [Agent Skill](https://agentskills.io), so it can also be installed for your agent with `npx skills add webflow/pjax-max`.
 - **The types**, `dist/pjax-max.d.ts`: the whole core API in one file. `pjax-max/debug` and `pjax-max/head` have their own.
 - **The diagnostics**, [`pjax-max/debug`](#debugging): the mistakes that otherwise fail silently, said in the console, each with the section of the guide that fixes it.
 - **The check**, [`skills/pjax-max/scripts/check.mjs`](#checking-a-site): the guide's definition of done, run against your dev server in a real browser in about a minute.
@@ -961,7 +961,7 @@ npm run build     # tsup -> dist/
 npm run check     # the package's exports and types, as published
 ```
 
-[`examples/recipes`](examples/recipes) runs the recipes as they ship. The docs site, which doubles as the demo (each transition has a live page of its own), lives in [webflow/wf-library-docs](https://github.com/webflow/wf-library-docs). Contributors, and their agents, start at [`AGENTS.md`](AGENTS.md).
+[`examples/recipes`](examples/recipes) runs the recipes as they ship. The docs site, which doubles as the demo (each transition has a live page of its own), lives in [webflow/library-docs](https://github.com/webflow/library-docs). Contributors, and their agents, start at [`AGENTS.md`](AGENTS.md).
 
 ## License
 

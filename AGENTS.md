@@ -21,7 +21,7 @@ npm run clean     # rm -rf dist
 npm run check     # publint and are-the-types-wrong on the packed tarball
 ```
 
-The docs and demo sites for this library, scrubreel and runway live in [webflow/wf-library-docs](https://github.com/webflow/wf-library-docs), which has its own CLAUDE.md. It runs a vendored copy of `dist/pjax-max.js`: after changing the library, `npm run build` here, then `npm run sync:pjax-max` at that repo's root.
+The docs and demo sites for this library, scrubreel and runway live in [webflow/library-docs](https://github.com/webflow/library-docs), which has its own CLAUDE.md. It runs a vendored copy of `dist/pjax-max.js`: after changing the library, `npm run build` here, then `npm run sync:pjax-max` at that repo's root.
 
 The recipes here are written for GSAP 3, and only for it: the GSAP `package.json` names, which `evals/prepare.mjs` installs.
 

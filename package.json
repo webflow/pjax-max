@@ -71,7 +71,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/webflow/wf-pjax-max.git"
+    "url": "git+https://github.com/webflow/pjax-max.git"
   },
   "keywords": [
     "pjax",
@@ -85,7 +85,7 @@
     "library"
   ],
   "bugs": {
-    "url": "https://github.com/webflow/wf-pjax-max/issues"
+    "url": "https://github.com/webflow/pjax-max/issues"
   },
   "engines": {
     "node": ">=18"
