@@ -53,13 +53,7 @@
     "dist",
     "skills"
   ],
-  "contributors": [
-    {
-      "name": "Josh Kirk",
-      "email": "joshgkirk@gmail.com",
-      "url": "https://x.com/joshgkirk"
-    }
-  ],
+  "author": "Josh Kirk (https://x.com/joshgkirk)",
   "scripts": {
     "clean": "rm -rf dist",
     "build": "npm run clean && tsup",

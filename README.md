@@ -965,6 +965,8 @@ npm run check     # the package's exports and types, as published
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © Webflow, Inc. Written by Josh Kirk.
+
+pjax-max's markup and API follow [Highway.js](https://github.com/Dogstudio/highway) (MIT, © Dogstudio), which Josh Kirk co-authored.
 
 The Webflow name and logo, used in the docs site's placeholder imagery, are trademarks of Webflow, Inc. and are not covered by the MIT license.
