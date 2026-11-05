@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "description": "Lightweight PJAX library for page transitions",
-  "homepage": "https://pjax-max.js.org",
+  "homepage": "https://skyline.webflow.io/pjax-max",
   "source": "src/pjax-max.js",
   "main": "./dist/pjax-max.cjs",
   "module": "./dist/pjax-max.js",

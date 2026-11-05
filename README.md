@@ -560,7 +560,7 @@ Read what a transition needs from here rather than from the page. A transition t
 
 ## Best Practices
 
-pjax-max leaves the animation to you. These are the rules the [docs site](https://pjax-max.js.org) follows, with the reasons that are easy to miss.
+pjax-max leaves the animation to you. These are the rules the [docs site](https://skyline.webflow.io/pjax-max) follows, with the reasons that are easy to miss.
 
 **Animate a mask, not the view.** A view is the whole page, most of it off screen: fading it composites all of it, and the next one has to come in the same way. Cover the page instead, with a fixed layer the size of the screen, over the content and under the header, in the next page's color. Swap the views beneath it, and then switch it off rather than fading it — `gsap.set(mask, { autoAlpha: 0 })`. Don't give a fixed header a background of its own, which would keep the old page's color over the mask: paint the page's color behind it in a layer under the mask, which the mask covers too, and the header stays put while the page changes under it.
 
