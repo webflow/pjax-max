@@ -942,6 +942,8 @@ pjax-max swaps server-rendered HTML. That makes it a good fit for multi-page sit
 
 Astro islands work for exactly this reason — `<astro-island>` is a custom element, so it re-hydrates on insertion with no help from the router.
 
+**Webflow:** a site Webflow publishes works too. Its pages start webflow.js once, as they load, so the guide's Webflow recipe (`skills/pjax-max/recipes/webflow.js`, set up as `webflow.md` says) starts webflow.js and the page's interactions again for each page that comes in. It's a recipe you copy into the site's code, like the transitions, not part of the package: pjax-max is no bigger for it, and a site that isn't Webflow's never loads it.
+
 The package can be imported during server rendering — nothing touches the DOM until `new Core()` runs — so it's safe in Astro frontmatter or any SSR build. Create the `Core` in client-only code. In Vue, don't wrap it in `reactive()` (use `markRaw()` if it has to live in reactive state): the instance is an `EventTarget`, whose methods don't work through a Proxy.
 
 **Not supported:** frameworks with their own client-side router — React Router, Vue Router, SvelteKit client navigation. Two routers both driving `history` will fight over the same state. Component trees mounted into a root element are also inert after a swap: `createRoot().render()` does not re-run just because new markup appeared, so a React subtree inside the view arrives as dead HTML.

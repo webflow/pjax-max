@@ -15,7 +15,7 @@ Paths below are relative to this file. In a project that has the package install
 
 ## First
 
-1. **Check the fit.** pjax-max is for multi-page sites: static HTML, Astro without its client router, Eleventy, Hugo, WordPress, Rails, Django, Laravel. It is not for an app that already has a client-side router (React Router, Next, Vue Router, SvelteKit navigation): two routers fight over `history`. If that is the project, say so and stop.
+1. **Check the fit.** pjax-max is for multi-page sites: static HTML, Astro without its client router, Eleventy, Hugo, WordPress, Rails, Django, Laravel, and sites Webflow publishes (read [`recipes/webflow.md`](recipes/webflow.md) too). It is not for an app that already has a client-side router (React Router, Next, Vue Router, SvelteKit navigation): two routers fight over `history`. If that is the project, say so and stop.
 2. **Read the types.** `node_modules/pjax-max/dist/pjax-max.d.ts` is the whole API in one file, with the contract of every option. Trust it over what you remember of similar libraries. If you are porting from Highway.js or Barba, read [`references/other-routers.md`](references/other-routers.md).
 3. **Turn the diagnostics on** while you work: `import { debug } from 'pjax-max/debug'` and pass `debug` to `Core`. They put in the console the mistakes that otherwise fail silently, and each warning names the section of [`references/verify.md`](references/verify.md) that fixes it.
 4. **Check for GSAP.** The recipes are written for GSAP 3 (`gsap@^3`). If the project doesn't have it, or has an older GSAP, ask before adding or upgrading a dependency.
@@ -56,6 +56,7 @@ These hold for every transition, recipe or not. Each one is a way a page ends up
 | Changing durations or eases, or writing a transition the catalog lacks | [`references/taste.md`](references/taste.md) |
 | Before saying it's done, and whenever something misbehaves | [`references/verify.md`](references/verify.md), and run [`scripts/check.mjs`](scripts/check.mjs) |
 | Porting Highway.js or Barba code, or following a tutorial written for them | [`references/other-routers.md`](references/other-routers.md) |
+| The site is published by Webflow (its pages load `webflow.js`) | [`recipes/webflow.md`](recipes/webflow.md), with [`recipes/webflow.js`](recipes/webflow.js) |
 | An exact signature or default | `node_modules/pjax-max/dist/pjax-max.d.ts` |
 
 For GSAP's own API (timelines, eases, `quickSetter`), use GSAP's documentation or its official skills if they are installed. This skill only covers how GSAP is used inside a transition.

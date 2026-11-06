@@ -13,7 +13,7 @@ Pick by **structure** first: what is on screen while the pages change. Timing an
 | **Morph** | Shared element | The element the link names becomes an element of the next page: what is around it fades (0.2 s), and the new element flies from the old one's box (0.8 s, `expo.inOut`). Nothing is cloned. | not written yet |
 | **Persist** | Persistent element | One marked element (a sidebar) stays on screen while everything around it fades out and the new page fades in around it. | not written yet |
 
-All of them need the page in [`page.md`](page.md), and share [`layers.js`](layers.js), [`timings.js`](timings.js) and [`entrance.js`](entrance.js).
+All of them need the page in [`page.md`](page.md), and share [`layers.js`](layers.js), [`timings.js`](timings.js) and [`entrance.js`](entrance.js). On a site Webflow publishes, add [`webflow.js`](webflow.js): it starts webflow.js and the page's interactions again for each page ([`webflow.md`](webflow.md)).
 
 ## Which one
 

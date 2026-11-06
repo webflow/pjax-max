@@ -42,6 +42,7 @@ No lint setup yet.
   - its cache on an element (`el._gsap`) is its own: read a value with `gsap.getProperty()`;
   - a callback can be handed a thenable, its animation, say, which is why `done` ignores its arguments;
   - a `tl.set()` that has to render as it's made says so, `immediateRender: true` (Mask's `in`), rather than wait for its timeline's first frame.
+- **The Webflow recipe** (`skills/pjax-max/recipes/webflow.js`) is copy-in code that `src/` never imports. `test/webflow.test.js` holds it to a stand-in for webflow.js. It reads Webflow's published bundles, which Webflow doesn't document: each page's webflow.js, split into rspack chunks, runs the page's interactions module last. So check a change to it in a browser, against a live Webflow site. webflow.com has pages with bundles of their own, IX2, IX3 and code components.
 - **GSAP can leave a promise unresolved.** A finished animation's `then()` resolves at once only if `totalProgress()` is exactly 1, and float error can leave it a hair short. Its first `then()` is safe, called while the animation plays. A later one is not, and one comes whenever a promise resolved with the animation is handed on, as an async half returning a timeline is to another async half that returns it. The recipes' async halves await their animations rather than return them (Mask's `out`, under Instant's), and `done` drops what GSAP passes it. Seen in happy-dom, where it hung "a page still loading gets Mask" only when that test ran alone.
 
 ## Architecture
