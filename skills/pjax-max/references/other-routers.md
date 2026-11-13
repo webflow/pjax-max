@@ -19,7 +19,7 @@ The markup is the same (`data-router-wrapper`, `data-router-view`, `data-transit
 
 The same in both: the transition removes the old view (`from.remove()`), and the Renderer hooks have the same four names. Unlike Highway, views carry no `data-transition-in` / `data-transition-out` while a half runs: a transition that styles by them sets its own attribute or class in `out` and `in`.
 
-New here, with nothing to port from: `pageEntrance`, `onEnter` / `onLeave` arrays, `head` merging (`pjax-max/head`), `prefetch()` / `precache()` and `data-prefetch`, `runViewScripts`, `manualScrollRestoration`, `cleanAnchors`, and the diagnostics in `pjax-max/debug`.
+New here, with nothing to port from: `pageEntrance`, `onEnter` / `onLeave` arrays, `head` merging (`pjax-max/head`), `prefetch()` / `precache()` and `data-prefetch`, `runViewScripts`, `manualScrollRestoration`, `cleanAnchors`, state kept on history entries (`core.state` / `setState()`), and the diagnostics in `pjax-max/debug`.
 
 ## From Barba
 

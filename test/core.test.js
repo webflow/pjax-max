@@ -950,6 +950,136 @@ describe('choose', () => {
   });
 });
 
+describe('entry state', () => {
+  test('a new entry starts with none, and back and forward bring each entry back with its own', async () => {
+    start({ transitions: { default: Transition } });
+
+    expect(core.state).toEqual({});
+    expect(core.setState({ tab: 'reviews' })).toBe(true);
+    expect(core.state).toEqual({ tab: 'reviews' });
+
+    const arrived = [];
+
+    core.addEventListener('NAVIGATE_IN', () => arrived.push(core.state));
+    await core.redirect('/about');
+    core.setState({ tab: 'team' });
+
+    let done = ended();
+
+    history.back();
+    await done;
+
+    done = ended();
+    history.forward();
+    await done;
+
+    expect(arrived).toEqual([{}, { tab: 'reviews' }, { tab: 'team' }]);
+  });
+
+  test('a reload brings the entry back with its state', () => {
+    // An entry from an earlier session, loaded again.
+    history.replaceState({ pjaxMax: { index: 3, view: 'work', state: { tab: 'reviews' } } }, '', '/work');
+    mount(PAGES['/work']);
+    core = new Core();
+
+    expect(core.state).toEqual({ tab: 'reviews' });
+    expect(history.state.pjaxMax).toEqual({ index: 3, view: 'work', state: { tab: 'reviews' } });
+  });
+
+  test('rewriting the entry, for its view and its anchor, keeps the state', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    start({ manualScrollRestoration: true, cleanAnchors: true });
+    // During the out half, on the entry the navigation is going to.
+    core.addEventListener('NAVIGATE_OUT', () => core.setState({ tab: 'team' }), { once: true });
+    await core.redirect('/about#team');
+
+    expect(location.href).toBe(`${ORIGIN}/about`);
+    expect(history.state.pjaxMax).toEqual({ index: 1, anchor: '#team', view: 'about', state: { tab: 'team' } });
+    expect(core.state).toEqual({ tab: 'team' });
+  });
+
+  test('is read and kept only on the entry the navigation is at', async () => {
+    let hold = true;
+    let release;
+
+    class Slow extends Transition {
+      out() { return hold ? new Promise(resolve => { release = resolve; }) : Promise.resolve(); }
+    }
+
+    start({ transitions: { default: Slow } });
+    core.setState({ tab: 'reviews' });
+
+    const arrived = [];
+
+    core.addEventListener('NAVIGATE_IN', e => {
+      const { pathname } = e.detail.location;
+
+      arrived.push([pathname, core.state, core.setState({ seen: pathname })]);
+    });
+
+    const first = core.redirect('/about');
+
+    await tick();
+    hold = false;
+    history.back();
+    await tick(10);
+    release();
+    await first;
+    await vi.waitFor(() => expect(arrived).toHaveLength(2));
+
+    // About came in with the browser back on Home's entry: it read nothing there, and kept nothing.
+    expect(arrived).toEqual([['/about', {}, false], ['/', { tab: 'reviews' }, true]]);
+    expect(history.state.pjaxMax.state).toEqual({ tab: 'reviews', seen: '/' });
+  });
+
+  test('the entry the browser adds for an in-page anchor starts with none', async () => {
+    start({}, '/about');
+    core.setState({ tab: 'reviews' });
+
+    // What browsers do for an in-page anchor: a new entry with no state, then popstate and hashchange.
+    history.pushState(null, '', '/about#team');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await tick();
+
+    expect(core.state).toEqual({});
+    expect(core.setState({ tab: 'team' })).toBe(true);
+    expect(core.state).toEqual({ tab: 'team' });
+  });
+
+  test('an entry whose state another script replaced has none, and keeps none', () => {
+    start();
+    core.setState({ tab: 'reviews' });
+    history.replaceState({}, '');
+
+    expect(core.state).toEqual({});
+    expect(core.setState({ tab: 'team' })).toBe(false);
+    expect(history.state).toEqual({});
+  });
+
+  test('merges, and writes the entry only when a value changes', () => {
+    start();
+
+    const write = vi.spyOn(history, 'replaceState');
+
+    core.setState({ tab: 'reviews' });
+    core.setState({ tab: 'reviews' });
+    core.setState({ open: true });
+
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(core.state).toEqual({ tab: 'reviews', open: true });
+  });
+
+  test('is a copy', () => {
+    start();
+    core.setState({ tab: 'reviews' });
+    core.state.tab = 'team';
+
+    expect(core.state).toEqual({ tab: 'reviews' });
+  });
+});
+
 describe('links the browser keeps', () => {
   test.each([
     ['a modifier click', '<a id="x" href="/about">x</a>', { metaKey: true }],
@@ -1310,6 +1440,20 @@ describe('a fallback the browser starts and then drops', () => {
     expect(core.location.pathname).toBe('/');
     expect(views().map(view => [view.dataset.routerView, view.style.opacity])).toEqual([['home', '']]);
     expect(core.transitioning).toBe(false);
+  });
+
+  test('the entry starts its state over as it is given back the page that was left', async () => {
+    serve({ ...PAGES, '/about': dropped });
+    start();
+    core.setState({ tab: 'reviews' });
+    // Kept on the failed navigation's entry, during its out half.
+    core.addEventListener('NAVIGATE_OUT', () => core.setState({ tab: 'team' }), { once: true });
+    await core.redirect('/about');
+    await wait();
+
+    expect(location.pathname).toBe('/');
+    expect(history.state.pjaxMax).toEqual({ index: 1, view: 'home' });
+    expect(core.state).toEqual({});
   });
 
   test('the browser gets a second first, and the navigation is still running for it', async () => {

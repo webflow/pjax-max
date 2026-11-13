@@ -1,6 +1,6 @@
 # pjax-max
 
-A lightweight (~5.4KB gzipped), zero-dependency PJAX library for page transitions. Navigate between pages without full reloads, with full control over transition animations.
+A lightweight (~5.5KB gzipped), zero-dependency PJAX library for page transitions. Navigate between pages without full reloads, with full control over transition animations.
 
 Built on top of the browser's native History API, Fetch API, and EventTarget.
 
@@ -153,6 +153,7 @@ const core = new Core({
 | `core.namespace` | `string` | The current view's `data-router-view` slug |
 | `core.location` | `object` | The current location — `{ href, origin, pathname, anchor }`. For the query, `new URL(core.location.href).searchParams` |
 | `core.cache` | `Map` | Page cache, keyed by absolute URL without the `#fragment`. It holds the pages used last, and pjax-max never replaces a page in it: see [Precaching](#precaching) and [Cache size](#cache-size) |
+| `core.state` | `object` | The history entry's own state, kept there with `setState()`; `{}` on an entry with none. See [Entry State](#entry-state) |
 
 Everything else on the instance is private.
 
@@ -163,6 +164,7 @@ Everything else on the instance is private.
 | `core.redirect(url, contextual?, trigger?)` | Navigate programmatically. Relative URLs resolve against the current page. Returns a Promise that resolves when the navigation ends |
 | `core.prefetch(links, { intent }?)` | Prefetch URLs or link elements into the cache. `intent` counts them as hover prefetches |
 | `core.precache(url, html)` | Seed the cache with HTML you already have, without fetching |
+| `core.setState(values)` | Merge values into the history entry's state, which the browser keeps with the entry. Returns `false`, keeping nothing, if the browser has moved to another entry. See [Entry State](#entry-state) |
 | `core.destroy()` | Remove every listener, the event mask and the announcer; links load normally afterwards |
 
 Links don't need attaching. One delegated listener on the document handles every link, including those inserted after load and those inside open shadow roots. To hand a link back to the browser, give it or an ancestor [`data-router-disabled`](#disabling-pjax-on-links).
@@ -558,6 +560,36 @@ A color can be any CSS color, `var()` included, which keeps a palette in CSS. Se
 
 Read what a transition needs from here rather than from the page. A transition that finds the next page's name in a link's text, or measures its color from a stylesheet, depends on markup it doesn't own, and can't know either before the view is in the document.
 
+## Entry State
+
+A page can keep state on its history entry: which tab is open, how a product is shown, a filter. The browser keeps it with the entry, so back, forward and a reload bring the page back with it, and a link starts a new entry without it.
+
+```js
+class Product extends Renderer {
+  onEnter() {
+    // A new entry has no tab: the first one. Back, forward or a reload: the tab that was open.
+    showTab(this.view, core.state.tab ?? 'details');
+
+    this.view.addEventListener('click', e => {
+      const tab = e.target.closest('[data-tab]')?.dataset.tab;
+
+      if (tab) {
+        showTab(this.view, tab);
+        core.setState({ tab });
+      }
+    });
+  }
+}
+
+const core = new Core({ renderers: { product: Product } });
+```
+
+- **`core.state` is the entry the router is at**, and during a navigation the one it's going to, from `NAVIGATE_OUT` on: it's there for `choose()`, the transition, `onEnter` and the renderer's hooks. So keep what a page needs as it changes, not in `onLeave`, where the entry is already the next one.
+- **`setState()` merges**, and writes the entry only when a value changes. Values are copied the way `history.state` copies them: strings, numbers, booleans, arrays and plain objects, not functions or elements.
+- **A new entry starts with none**: a link's, `redirect()`'s, and the one the browser adds for an in-page anchor. The state stays through the changes pjax-max makes to an entry: the view it notes there, an anchor [`cleanAnchors`](#anchors-in-the-address-bar) takes off the address, a reload.
+- **It's read and written only on the router's entry.** After a back press during a navigation the browser is already on another entry, so the page that lands reads `{}` and `setState()` returns `false`; the entry the browser went back to keeps its state for its own page, which comes in next.
+- It lives at `history.state.pjaxMax.state`. A script that replaces `history.state` outright drops it, with the rest of pjax-max's own.
+
 ## Best Practices
 
 pjax-max leaves the animation to you. These are the rules the [docs site](https://skyline.webflow.io/pjax-max) follows, with the reasons that are easy to miss.
@@ -915,6 +947,8 @@ const core = new Core<Data>({ transitions: { default: Mask } });
 
 core.addEventListener('NAVIGATE_END', e => e.detail.to.data.backgroundColor);
 ```
+
+A second type argument is the shape of the [entry state](#entry-state): with `new Core<Data, { tab: string }>()`, `core.state.tab` is a `string | undefined`, and `setState()` takes only a string `tab`.
 
 ## Coming from Highway.js or Barba
 

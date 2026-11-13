@@ -18,7 +18,7 @@ const idle = fn => ('requestIdleCallback' in window ? requestIdleCallback(fn, { 
 
 const each = items => (items instanceof Element || typeof items === 'string' ? [items] : items ?? []);
 
-const stateFor = (index, current = null, anchor = null, view = null) => ({ ...(current && typeof current === 'object' ? current : {}), [STATE_KEY]: { index, ...(anchor && { anchor }), ...(view != null && { view }) } });
+const stateFor = (index, current = null, anchor = null, view = null, state = null) => ({ ...(current && typeof current === 'object' ? current : {}), [STATE_KEY]: { index, ...(anchor && { anchor }), ...(view != null && { view }), ...(state && { state }) } });
 
 const cacheKey = href => {
   try {
@@ -256,7 +256,7 @@ export default class Core extends EventTarget {
       const at = cleanAnchors && location.href === href ? href.indexOf('#') : -1;
 
       if (own() && (at >= 0 || history.state[STATE_KEY].view !== view)) {
-        history.replaceState(stateFor(index, history.state, at < 0 ? null : href.slice(at), view), '', at < 0 ? location.href : href.slice(0, at));
+        history.replaceState(stateFor(index, history.state, at < 0 ? null : href.slice(at), view, history.state[STATE_KEY].state), '', at < 0 ? location.href : href.slice(0, at));
       }
     };
 
@@ -638,6 +638,34 @@ export default class Core extends EventTarget {
     Object.defineProperty(this, 'transitioning', { get: transitioning });
 
     /**
+     * The history entry's own state: what `setState()` kept on the entry the
+     * router is at, or is going to during a navigation; `{}` if nothing.
+     * Back, forward and a reload bring an entry back with its state; a link
+     * or `redirect()` starts a new entry with none. A copy: change it with
+     * `setState()`.
+     */
+    Object.defineProperty(this, 'state', { get: () => ({ ...(own() && history.state[STATE_KEY].state) }) });
+
+    /**
+     * Merge values into the entry's state, which the browser keeps with the
+     * entry, through a reload too. Values must survive structured cloning:
+     * no functions or elements. Returns false, keeping nothing, when the
+     * browser is no longer on the router's entry, as after a back press
+     * during a navigation.
+     */
+    this.setState = values => {
+      if (!own()) return false;
+
+      const ours = history.state[STATE_KEY];
+
+      if (Object.keys(values).some(key => !Object.is(ours.state?.[key], values[key]))) {
+        history.replaceState({ ...history.state, [STATE_KEY]: { ...ours, state: { ...ours.state, ...values } } }, '');
+      }
+
+      return true;
+    };
+
+    /**
      * Navigate to a URL. Relative URLs resolve against the current page;
      * other origins load normally. `contextual` names a transition for both
      * halves, as a link's `data-transition` does. `trigger` is handed to
@@ -741,7 +769,7 @@ export default class Core extends EventTarget {
     cache.set(page.url, page);
 
     index = history.state?.[STATE_KEY]?.index ?? 0;
-    history.replaceState(stateFor(index, history.state, null, page.slug), '');
+    history.replaceState(stateFor(index, history.state, null, page.slug, history.state?.[STATE_KEY]?.state), '');
 
     if (manualScrollRestoration) history.scrollRestoration = 'manual';
 

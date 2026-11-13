@@ -5,11 +5,15 @@
  *   import { Core, Transition } from 'pjax-max';
  *   new Core({ transitions: { default: MyTransition } });
  *
- * `D` throughout is the shape of your views' `data-router-data`.
+ * `D` throughout is the shape of your views' `data-router-data`, and `S`
+ * the shape of the state you keep on history entries.
  */
 
 /** A view's `data-router-data`, parsed: any JSON object. `{}` without the attribute. */
 export type ViewData = Record<string, any>;
+
+/** What `Core#setState()` keeps on a history entry: values structured cloning can copy. */
+export type EntryState = Record<string, any>;
 
 /**
  * What started a navigation: the clicked link element, `'popstate'` for
@@ -360,7 +364,7 @@ export interface CoreOptions<D extends ViewData = ViewData> {
  * with every event and hook of a navigation. After `destroy()` a navigation
  * that fails stops silently.
  */
-export class Core<D extends ViewData = ViewData> extends EventTarget {
+export class Core<D extends ViewData = ViewData, S extends EntryState = EntryState> extends EventTarget {
   constructor(options?: CoreOptions<D>);
 
   /**
@@ -382,6 +386,14 @@ export class Core<D extends ViewData = ViewData> extends EventTarget {
    * doesn't, until the navigation has been undone.
    */
   readonly transitioning: boolean;
+  /**
+   * The history entry's own state: what `setState()` kept on the entry the
+   * router is at, or is going to during a navigation; `{}` if nothing.
+   * Back, forward and a reload bring an entry back with its state; a link
+   * or `redirect()` starts a new entry with none. A copy: change it with
+   * `setState()`.
+   */
+  readonly state: Partial<S>;
 
   /**
    * Navigate to a URL. Relative URLs resolve against the current page;
@@ -407,6 +419,14 @@ export class Core<D extends ViewData = ViewData> extends EventTarget {
    * on that fetch shows the precached page.
    */
   precache(url: string, html: string): boolean;
+  /**
+   * Merge values into the entry's state, which the browser keeps with the
+   * entry, through a reload too. Values must survive structured cloning:
+   * no functions or elements. Returns false, keeping nothing, when the
+   * browser is no longer on the router's entry, as after a back press
+   * during a navigation.
+   */
+  setState(values: Partial<S>): boolean;
   /** Remove every listener, the event mask and the announcer. Links load normally after. */
   destroy(): void;
 

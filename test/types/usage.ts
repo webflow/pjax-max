@@ -117,6 +117,14 @@ const seeded: boolean = core.precache('/about', '<main data-router-wrapper></mai
 const cached: string | undefined = core.cache.get('/about')?.data.backgroundColor;
 const slug: string | null = core.namespace;
 
+const kept: boolean = core.setState({ open: true });
+const anything: unknown = core.state.open;
+
+const tabbed = new Core<Data, { tab: string; open: boolean }>();
+const tab: string | undefined = tabbed.state.tab;
+
+tabbed.setState({ tab: 'reviews' });
+
 core.destroy();
 
 new Core();
@@ -169,6 +177,15 @@ core.location.params;
 
 // @ts-expect-error transitioning is read-only
 core.transitioning = true;
+
+// @ts-expect-error state is read-only: setState() changes it
+core.state = {};
+
+// @ts-expect-error a value of the wrong type
+tabbed.setState({ tab: 1 });
+
+// @ts-expect-error a key the state doesn't have
+tabbed.setState({ colour: 'red' });
 
 // @ts-expect-error NAVIGATE_IN has no `from`
 core.addEventListener('NAVIGATE_IN', e => e.detail.from);
