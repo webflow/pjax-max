@@ -51,6 +51,7 @@ What each part is for:
 - **`.backdrop` holding `.mask`**, after the wrapper. The mask is the only layer every recipe needs.
 - **`[data-entrance]`** on everything that should enter. Anything that could be on a first screen needs one, or it pops in when the mask is cut. Mark each block the eye reads on its own: the lede, each card in a grid, each item in a list of features, the footer. Not one on the grid or on a container of many: they then rise as a slab, and the stagger that makes an entrance read as one is lost. A column of running text can enter as one, as the docs site's does. An element that enters can't have an `opacity` or a transform of its own in the stylesheet: the entrance animates both and then hands them back, so an `opacity: 0.8` pops at the end. Mute it by color, with alpha: `color: color-mix(in srgb, currentColor 80%, transparent)`. Never mix it with `--bg`, which is already the next page's while the old view is still on screen, so its text changes color mid-transition. Or put the attribute on a wrapper.
 - **`[data-split]`** on a headline that enters a glyph at a time, in place of `data-entrance`. `entrance.js` splits it into its words and glyphs as its view comes in, and its glyphs come in from the side the view did: after Slide back from the left, turned the same way, otherwise from the right, each line a beat after the one above. Plain text only: markup inside it, a `<br>` included, is replaced. A headline that should rise whole keeps `data-entrance`. The house entrance splits each page's main headline, whatever the recipe: use `data-split` on it unless the user asked for something subtle or the headline holds markup, and say in the report when you don't.
+- **`data-morph-from` and `data-morph`**, for Morph only. On the link, `data-transition="morph"` and `data-morph-from`, the `id` of the element it flies from: a card's image, or the frame round it that has the card's rule, or a title. It can be inside the link or anywhere on the page: `<a href="/work/one" data-transition="morph" data-morph-from="card-one">`. On the page the link goes to, `data-morph` on the one element it becomes: an `<img>`, an inline `<svg>` or a `<video>` that fills its parent, which is its frame (it flies, and clips the image), or a title. The frame has to be a box: an image in a `<picture>` needs the `<picture>` set `display: block`. What's around the element it flies from fades, element by element, and what it's inside doesn't: text beside it (a card's label) needs an element of its own, and a box round it that the link or the card draws itself (a border, a background) stays on screen, empty, as it flies out. Put those on the element it flies from, or on one beside it. The target can keep the `data-entrance` the other transitions need: Morph takes it out of the entrance as it flies it in.
 - **The inline script and style in `<head>`** hide what enters before any script has loaded, for 3 seconds at most, and only when motion is welcome. They have to be inline: a stylesheet or a module arrives too late.
 - **`data-prefetch="hover"`** on every internal link, the ones a named transition drives included. Every transition's in half waits for the next page, and Mask takes its color from it; prefetched on hover, the page is in hand by the click.
 
@@ -75,17 +76,22 @@ Bring [`page.css`](page.css) into the site's stylesheet and keep the site's own 
 | `.slide-veil` fixed, `inset: 0`, a wash and a `backdrop-filter`, hidden, `will-change: opacity` (Slide only) | Veils the old view from the screen as the new one comes over it: over it and under the new one. In the old view, which the slide moves, a fixed layer would be placed in that view, and slide away with it. |
 | `.overlap-blur` fixed, `inset: 0`, a `backdrop-filter`, hidden, `will-change: opacity` (Overlap only) | Blurs the old view from the screen, over it and under the new one. In the view, anything with a z-index of its own would stay sharp over it, and a `filter` on the view would fade its edges to transparent. |
 | `.overlap-edge` fixed, the card's rule and shadow, hidden, `will-change: transform, opacity` (Overlap only) | Says where the card ends over a page of its own color. It's a layer of its own, scaled with the card and faded in: on the view, every change to the edge would paint the whole view again. |
+| `[data-morph]`, and an image's frame, `will-change: transform` (Morph only) | What flies is a layer of its own from the first paint: the title, or the image's frame and the image in it, which is scaled frame by frame to keep it covering the frame. |
+| `.is-morphing [data-morph-from]:focus-visible { outline: none }` (Morph only) | The link that set it off shows no ring round what's left of its card while the image flies away. A ring drawn another way, or a hover effect on the element it flies from, needs a rule of its own under `.is-morphing`. |
+| `.morph-wash` fixed, `inset: 0`, `background-color: var(--bg)`, hidden, `will-change: opacity` (Morph only) | The next page's color coming in over the old view while the element flies: over it, and under the new view. As the new view's own color, each frame of the fade would paint the whole view. |
+| `.morph-edge` and its four lines, in `currentColor`, scaled back by `--sx` and `--sy` (Morph only) | The rule round the element it flies from, which flies in with it, kept as wide as it was: an outline would be scaled with the frame, to nothing at a card's size. |
 | `.view-cut { overflow: hidden; padding-top: 0 }`, and a `::before` the header's height (Overlap and Slide) | A view that moves is cut to what of it is seen, so that's all that moves, not the whole page: Overlap's card and the view Slide brings in are the screen at the page's place, and the view Slide leaves is the screen where it was left, each cut to the screen's height and scrolled within itself. A box that scrolls insets what sticks in it by its padding, where the screen has none, so the padding at the top is a block instead. |
 
 ## Script
 
-Copy the recipes you use into the project, together with `layers.js`, `timings.js` and `entrance.js`, keeping them side by side. Then:
+Copy the recipes you use into the project, together with `layers.js`, `timings.js` and `entrance.js`, keeping them side by side. Instant and Morph build on Mask: copy `mask.js` with either. Then:
 
 ```js
 import { Core } from 'pjax-max';
 import { debug } from 'pjax-max/debug';
 import { Instant } from './transitions/instant.js';
 import { Mask } from './transitions/mask.js';
+import { Morph } from './transitions/morph.js';
 import { Slide } from './transitions/slide.js';
 import { finishTail } from './transitions/layers.js';
 import { enter, firstPage, motion, paint, prepare } from './transitions/entrance.js';
@@ -101,6 +107,7 @@ function current({ pathname }) {
 const all = {
   default: Mask,
   slide: Slide,         // <a data-transition="slide">
+  morph: Morph,         // <a data-transition="morph" data-morph-from="id">
   instant: Instant,
   _popstate: { back: Slide, forward: Slide, priority: true }
 };

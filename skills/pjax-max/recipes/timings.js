@@ -43,6 +43,19 @@ export const overlap = {
   doneAt: 0.55
 };
 
+// Morph: what's around the element the link names fades, then the next
+// page's element flies from that one's box into its own place (`fly`), as
+// the new page's color comes in under it. A rule round the element it left
+// from flies in with it, and fades where it lands with none of its own:
+// from `edge.at` of the way through the flight, before the page's entrance
+// starts at done(), till it's gone `edge.by` of the way.
+export const morph = {
+  fade: { duration: 0.2, ease: 'sine.out' },
+  fly: { duration: 0.8, ease: 'expo.inOut' },
+  edge: { at: 0.3, by: 0.6875, ease: 'sine.inOut' },
+  doneAt: 0.6
+};
+
 // The page's entrance, from done(): everything marked data-entrance rises
 // `y` px over `duration`, and fades in over its own, shorter `fade`, so
 // it's whole well before it's home: in order, `stagger` apart.

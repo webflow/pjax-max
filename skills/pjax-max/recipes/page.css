@@ -210,3 +210,96 @@ html {
   will-change: transform, opacity;
 }
 
+
+/* Morph only (morph.js). What it flies, the element marked data-morph or,
+   for an image, its frame, the parent it fills: each moves, so each is a
+   layer of its own from its first paint, the image too, which is scaled
+   frame by frame with quickSetter() to keep it covering its frame. */
+[data-morph],
+:has(> img[data-morph], > svg[data-morph], > video[data-morph]) {
+  will-change: transform;
+}
+
+/* While a Morph runs, the link that set it off shows no focus ring round
+   what's left of it. Only that link, by its data-morph-from: a rule for
+   whatever has the focus would restyle the whole document each time the
+   class comes or goes. A ring drawn another way (a box-shadow, a
+   pseudo-element) needs its own rule here, and so does a hover effect on
+   the element it flies from, which should let go of it. */
+.is-morphing [data-morph-from]:focus-visible {
+  outline: none;
+}
+
+/* Its wash: the new page's color, coming in over the view it leaves while
+   the element flies. A layer that fades, where the new view's own color
+   would paint the whole view again on every frame. Its color is the next
+   page's, from its data, or --bg, which is <html>'s, and the next page's
+   once the views swap. On the screen, over the old view by its place in the
+   document, and under the new one, which is given a z-index for the
+   flight, as Slide's veil is. */
+.morph-wash {
+  position: fixed;
+  inset: 0;
+  background-color: var(--bg);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+/* And the rule round the element it flies from, which flies in with it
+   (edgeFrame(), in morph.js), and fades where the frame it lands as has
+   none. The flight scales the frame, and an outline with it, to all but
+   nothing at a card's size: so for the flight it's four lines inside the
+   frame, in the rule's color (currentColor) and width (--w), each scaled
+   back across its width by the frame's scale on that axis (--sx, --sy), so
+   as wide as the rule all the way. Inside the frame's edge, as an outline
+   is with an offset of minus its width. Scaled frame by frame, not by a
+   tween: a layer each, by hand. Top, right, bottom, left. They fade
+   together, a layer of their own. */
+.morph-edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.morph-edge > span {
+  position: absolute;
+  background: currentColor;
+  will-change: transform;
+}
+
+.morph-edge > :nth-child(odd) {
+  left: 0;
+  right: 0;
+  height: var(--w, 1px);
+  transform: scaleY(calc(1 / var(--sy, 1)));
+}
+
+.morph-edge > :nth-child(even) {
+  top: 0;
+  bottom: 0;
+  width: var(--w, 1px);
+  transform: scaleX(calc(1 / var(--sx, 1)));
+}
+
+.morph-edge > :nth-child(1) {
+  top: 0;
+  transform-origin: 50% 0;
+}
+
+.morph-edge > :nth-child(2) {
+  right: 0;
+  transform-origin: 100% 50%;
+}
+
+.morph-edge > :nth-child(3) {
+  bottom: 0;
+  transform-origin: 50% 100%;
+}
+
+.morph-edge > :nth-child(4) {
+  left: 0;
+  transform-origin: 0 50%;
+}

@@ -4,6 +4,7 @@ import { Core } from 'pjax-max';
 import { debug } from 'pjax-max/debug';
 import { Instant } from '../../skills/pjax-max/recipes/instant.js';
 import { Mask } from '../../skills/pjax-max/recipes/mask.js';
+import { Morph } from '../../skills/pjax-max/recipes/morph.js';
 import { Overlap } from '../../skills/pjax-max/recipes/overlap.js';
 import { Slide } from '../../skills/pjax-max/recipes/slide.js';
 import { finishTail } from '../../skills/pjax-max/recipes/layers.js';
@@ -25,6 +26,7 @@ const all = {
   slide: Slide,
   instant: Instant,
   overlap: Overlap,
+  morph: Morph,       // and data-morph-from, the id of the tile it flies from
 
   // Back and forward always slide.
   _popstate: { back: Slide, forward: Slide, priority: true }
@@ -44,9 +46,9 @@ follow();
 const core = new Core({
   transitions,
 
-  // The setting first. Then: Slide and Overlap call done() before their in
-  // timelines end, and one still playing when the next navigation starts is
-  // finished.
+  // The setting first. Then: Slide, Overlap and Morph call done() before
+  // their in timelines end, and one still playing when the next navigation
+  // starts is finished.
   onLeave: [follow, finishTail],
 
   onEnter: [({ to, location }) => {

@@ -5,6 +5,7 @@ import { Core } from '../src/pjax-max.js';
 import { debug } from '../src/debug.js';
 import { Instant } from '../skills/pjax-max/recipes/instant.js';
 import { Mask } from '../skills/pjax-max/recipes/mask.js';
+import { Morph } from '../skills/pjax-max/recipes/morph.js';
 import { Overlap } from '../skills/pjax-max/recipes/overlap.js';
 import { Slide } from '../skills/pjax-max/recipes/slide.js';
 import { INK, finishTail } from '../skills/pjax-max/recipes/layers.js';
@@ -90,6 +91,7 @@ const transitions = {
   slide: Slide,
   instant: Instant,
   overlap: Overlap,
+  morph: Morph,
   _popstate: { back: Slide, forward: Slide, priority: true }
 };
 
@@ -108,9 +110,12 @@ const leftOn = el => (el.getAttribute('style') ?? '').replace(/\s*will-change:[^
 function start({ shell = SEE_THROUGH, routes = {}, seen = false, ...options } = {}) {
   const pages = pagesOf(shell);
 
-  serve({ ...pages, ...routes });
+  const served = { ...pages, ...routes };
+
+  serve(served);
   history.replaceState(null, '', '/');
-  mount(pages['/']);
+  // The first page is the one served at /, as a reload of it would be.
+  mount(typeof served['/'] === 'string' ? served['/'] : pages['/']);
   document.documentElement.dataset.theme = 'ink';
   document.documentElement.style.setProperty('--bg', COLORS.home);
   // Seen: the critical CSS's 3 seconds ran out before the script arrived.
@@ -157,7 +162,8 @@ function expectAtRest(slug) {
   expect(layer('.mask').style.opacity).not.toBe('1');
   expect(layer('.mask').style.transform).toBe('');
   expect(document.documentElement.style.overflow, '<html>\'s overflow').toBe('');
-  expect(document.querySelectorAll('.slide-veil, .overlap-blur, .overlap-edge'), 'Slide\'s veil, and Overlap\'s blur and edge').toHaveLength(0);
+  expect(document.querySelectorAll('.slide-veil, .overlap-blur, .overlap-edge, .morph-wash, .morph-edge'), 'Slide\'s veil, Overlap\'s blur and edge, and Morph\'s wash and lines').toHaveLength(0);
+  expect(document.documentElement.classList.contains('is-morphing'), 'Morph\'s class on <html>').toBe(false);
   expect(document.documentElement.style.getPropertyValue('--bg')).toBe(COLORS[slug]);
 }
 
@@ -522,6 +528,194 @@ describe('Overlap', () => {
 
     finishTail();
     expectAtRest('about');
+  });
+});
+
+describe('Morph', () => {
+  // Home has a card to fly from, its label in an element of its own; About
+  // has a figure to land as, which the other transitions bring in with the
+  // entrance. happy-dom lays nothing out, so the boxes are given, and its
+  // IntersectionObserver never reports: a stand-in reports everything on
+  // screen, a turn later, as a browser does a frame later.
+  const RULES = '<style>.ruled { outline: 1px solid rgb(255, 0, 0) } .framed { outline: 2px solid rgb(0, 0, 255) }</style></head>';
+  const BOXES = {
+    tile: new DOMRect(100, 500, 64, 40),
+    plate: new DOMRect(32, 160, 480, 300),
+    title: new DOMRect(32, 100, 900, 150),
+    'about-title': new DOMRect(32, 200, 900, 150)
+  };
+
+  const add = (html, markup) => html.replace('</head>', RULES).replace('</article>', `${markup}</article>`);
+  const home = ({ shell = SEE_THROUGH, tile = '' } = {}) => add(page('home', shell).replace('<h1 data-split>', '<h1 data-split id="title">'), `
+    <a id="card" href="/about" data-transition="morph" data-morph-from="tile"><span id="tile" class="${tile}"><svg></svg></span><span id="label">About</span></a>
+    <a id="by-title" href="/about" data-transition="morph" data-morph-from="title">About, by its title</a>`);
+  const about = ({ shell = SEE_THROUGH, plate = '' } = {}) => add(page('about', shell), `<figure id="plate" class="${plate}" data-entrance><svg data-morph></svg></figure>`);
+
+  class OnScreen {
+    constructor(report) {
+      this.report = report;
+      this.observed = [];
+    }
+
+    observe(el) {
+      if (!this.observed.length) setTimeout(() => this.report(this.observed.map(target => ({ target, isIntersecting: true })), this));
+      this.observed.push(el);
+    }
+
+    disconnect() {}
+  }
+
+  beforeEach(() => {
+    const box = Element.prototype.getBoundingClientRect;
+
+    vi.stubGlobal('IntersectionObserver', OnScreen);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      return BOXES[this.id] ?? box.call(this);
+    });
+  });
+
+  async function follow(selector) {
+    const end = ended();
+
+    layer(selector).click();
+    await end;
+  }
+
+  test('flies the next page\'s element from the one the link names, ending the navigation part-way, and comes to rest', async () => {
+    start({ routes: { '/': home(), '/about': about() } });
+
+    await follow('#card');
+
+    const [, view] = views();
+    const plate = view.querySelector('#plate');
+    const scale = gsap.getProperty(plate, 'scaleX');
+
+    expect(core.transitioning).toBe(false);
+    expect(views()).toHaveLength(2);
+    expect(gsap.getProperty(views()[0].querySelector('#label'), 'opacity'), 'what was round the source').toBe(0);
+    expect(layer('#tile').style.visibility, 'the source, gone as the target takes its place').toBe('hidden');
+    expect(document.querySelectorAll('.morph-wash')).toHaveLength(1);
+    expect(scale, 'mid-flight, from the card\'s width to its own').toBeGreaterThan(64 / 480);
+    expect(scale).toBeLessThan(1);
+    expect(plate.hasAttribute('data-entrance'), 'out of the entrance: it flies in').toBe(false);
+    expect(plate.style.visibility).not.toBe('hidden');
+    expect(document.documentElement.classList.contains('is-morphing')).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+
+    finishTail();
+
+    expectAtRest('about');
+    expect(leftOn(plate), 'the frame, but its layer').toBe('');
+    expect(leftOn(plate.querySelector('svg')), 'the image').toBe('');
+    expect(hintOf(plate), 'the layer its entrance had').toContain('transform');
+  });
+
+  test('a link with nothing on show to fly from gets Mask, and the figure enters as ever', async () => {
+    start({ routes: { '/': home(), '/about': about() } });
+
+    await core.redirect('/about', 'morph');
+
+    expect(layer('#plate').hasAttribute('data-entrance')).toBe(true);
+    expect(document.querySelectorAll('.morph-wash')).toHaveLength(0);
+
+    finishTail();
+    expectAtRest('about');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('with nowhere to land on the next page, the faded page is cut to it', async () => {
+    start({ routes: { '/': home() } });
+
+    await follow('#card');
+
+    expectAtRest('about');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('the source\'s rule flies in as lines in its color and width, which fade where the frame has none', async () => {
+    start({ routes: { '/': home({ tile: 'ruled' }), '/about': about() } });
+
+    await follow('#card');
+
+    const plate = views()[1].querySelector('#plate');
+    const edge = plate.querySelector('.morph-edge');
+
+    expect(edge.children).toHaveLength(4);
+    expect([edge.style.color, edge.style.getPropertyValue('--w')]).toEqual(['rgb(255, 0, 0)', '1px']);
+    expect(Number(edge.style.getPropertyValue('--sx'))).toBe(gsap.getProperty(plate, 'scaleX'));
+    expect(Number(edge.style.opacity), 'fading').toBeGreaterThan(0);
+    expect(Number(edge.style.opacity)).toBeLessThan(1);
+
+    finishTail();
+
+    expectAtRest('about');
+    expect(leftOn(plate)).toBe('');
+  });
+
+  test('where the frame has a rule of its own, the lines stay and hand over to it', async () => {
+    start({ routes: { '/': home({ tile: 'ruled' }), '/about': about({ plate: 'framed' }) } });
+
+    await follow('#card');
+
+    const plate = views()[1].querySelector('#plate');
+
+    expect(plate.querySelector('.morph-edge').style.opacity, 'not faded').toBe('');
+    expect(plate.style.outlineColor).toBe('transparent');
+
+    finishTail();
+
+    expectAtRest('about');
+    expect(leftOn(plate)).toBe('');
+  });
+
+  test('a title flies by itself, and lands whole, out of the glyphs\' entrance', async () => {
+    const markup = about().replace('<h1 data-split>', '<h1 data-split data-morph id="about-title">').replace(/<figure[^]*<\/figure>/, '');
+
+    start({ routes: { '/': home(), '/about': markup } });
+
+    await follow('#by-title');
+
+    const title = layer('#about-title');
+
+    expect(gsap.getProperty(title, 'y'), 'mid-flight, from the title above it').toBeLessThan(0);
+    expect(title.hasAttribute('data-split')).toBe(false);
+    expect(title.getAttribute('aria-label')).toBe('The about page');
+    expect(title.style.perspective).toBe('');
+    expect([...title.querySelectorAll('.char')].map(leftOn).filter(Boolean), 'its glyphs, landed').toEqual([]);
+
+    finishTail();
+
+    expectAtRest('about');
+    expect(leftOn(title)).toBe('');
+  });
+
+  test.each(Object.keys(SHELLS).slice(1))('comes to rest on a page with %s, and nothing is warned about', async shell => {
+    start({ shell, routes: { '/': home({ shell }), '/about': about({ shell }) } });
+
+    await follow('#card');
+    finishTail();
+
+    expectAtRest('about');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('a navigation mid-flight finishes it before its own out starts', async () => {
+    start({ routes: { '/': home(), '/about': about() } });
+
+    await follow('#card');
+
+    const atLeave = new Promise(resolve => core.addEventListener('NAVIGATE_OUT', () => resolve({
+      views: views().length,
+      layers: document.querySelectorAll('.morph-wash, .morph-edge').length,
+      flying: leftOn(layer('#plate'))
+    }), { once: true }));
+    const next = core.redirect('/work', 'mask');
+
+    expect(await atLeave).toEqual({ views: 1, layers: 0, flying: '' });
+
+    await next;
+    expectAtRest('work');
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

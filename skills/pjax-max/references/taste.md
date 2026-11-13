@@ -41,12 +41,13 @@ All in `timings.js`, never as literals in a transition, so every page moves the 
 | A veil over the view it covers | 0.18 s, `sine.out`, from the start of the slide | Slide |
 | Something opening or landing | 0.8–1.2 s, `expo.out` or `expo.inOut` | Overlap, Morph |
 | A card's edge | fading in from the entrance's start, `sine.inOut`, whole 70% of the way through the grow | Overlap |
+| The rule round what flies | flying in with it, and where it lands with none, fading from 30% of the way through the flight, `sine.inOut`, gone 68.75% of the way | Morph |
 | Surroundings fading away | 0.2–0.3 s, `sine.out` | Morph, Persist |
 | A kept element gliding into place | 0.4 s, `power4.inOut` (the next page's copy settling, if its head moved it: 0.8 s, `expo.out`) | Persist |
 | An entrance | 1 s, `expo.out`, rising 48 px, fading in over 0.7 s, `expo.out`, 0.08 s apart (what an `#anchor` names only fades) | every page |
 | A headline's glyphs | each coming from 55% of its height above its line, 180 px in front of the page and 120 px across, turned 150° on an axis near its foot, over 0.8 s, `expo.out`, in a perspective of 900 px; fading in from 0.05 s over 0.2 s, `sine.inOut`; 0.026 s apart along a line, and each line 0.08 s after the one above | every `data-split` headline |
 | A change of state in CSS | 0.18 s, ease-out sine | the docs site's hovers, not the recipes |
-| `done()` within `in` | 0.22 of the way for Slide (0.16 going back, from the left), 0.55 for Overlap: about half for a view that opens | Slide, Overlap |
+| `done()` within `in` | 0.22 of the way for Slide (0.16 going back, from the left), 0.55 for Overlap: about half for a view that opens; 0.6 for Morph, as what flies slows into place | Slide, Overlap, Morph |
 
 18. **Short covers, long travel.** A cover is over before it's noticed. A view that travels gets close to a second and an ease that arrives early and settles (`expo.out`), so it is nearly home when the entrance starts.
 19. **A change of state that doesn't move is a short fade.** A hover, a pressed state, a color or an opacity changing on its own is a CSS transition of 0.18 s on an ease-out sine (`cubic-bezier(0.61, 1, 0.88, 1)`), the same everywhere. What moves (an arrow nudged, an underline drawn, a menu dropped in) keeps its own timing.

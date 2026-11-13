@@ -60,12 +60,12 @@ describe.each(markdown)('%s', file => {
 });
 
 describe('the numbers in the guide', () => {
-  const { mask, slide, overlap, entrance, headline } = timings;
+  const { mask, slide, overlap, morph, entrance, headline } = timings;
   const percent = fraction => `${Math.round(fraction * 1000) / 10}%`;
 
   test.each([
-    ['recipes/index.md', [`${mask.out.duration} s, \`${mask.out.ease}\``, `${slide.to.duration} s (\`${slide.ease}\`)`, `pushed ${-slide.from.xPercent}%`, `${slide.veil.duration} s (\`${slide.veil.ease}\`)`, `${percent(slide.doneAt)} of the way in (${percent(slide.back.doneAt)} going back)`, `a card ${overlap.grow.from} of its size (${overlap.open.duration} s, \`${overlap.open.ease}\`)`, `${percent(overlap.doneAt)} of the way in, and a rule`]],
-    ['references/taste.md', [`${mask.out.duration} s, \`${mask.out.ease}\``, `${slide.to.duration} s, \`${slide.ease}\``, `displaces: ${slide.from.duration} s`, `${slide.veil.duration} s, \`${slide.veil.ease}\`, from the start of the slide`, `${entrance.duration} s, \`${entrance.ease}\`, rising ${entrance.y} px, fading in over ${entrance.fade.duration} s, \`${entrance.fade.ease}\`, ${entrance.stagger} s apart`, `${slide.doneAt} of the way for Slide (${slide.back.doneAt} going back, from the left), ${overlap.doneAt} for Overlap`, `rises in from ${percent(overlap.doneAt)} of the way, as the card grows`, `\`${overlap.edge.ease}\`, whole ${percent(overlap.edge.by)} of the way through the grow`, `${-headline.from.yPercent}% of its height above its line, ${headline.from.z} px in front of the page and ${headline.x} px across, turned ${headline.from.rotationX}° on an axis near its foot, over ${headline.drop.duration} s, \`${headline.drop.ease ?? headline.ease}\`, in a perspective of ${headline.perspective} px`, `fading in from ${headline.fade.at} s over ${headline.fade.duration} s, \`${headline.fade.ease}\``, `${headline.stagger} s apart along a line, and each line ${headline.lineStagger} s after the one above`]],
+    ['recipes/index.md', [`${mask.out.duration} s, \`${mask.out.ease}\``, `${slide.to.duration} s (\`${slide.ease}\`)`, `pushed ${-slide.from.xPercent}%`, `${slide.veil.duration} s (\`${slide.veil.ease}\`)`, `${percent(slide.doneAt)} of the way in (${percent(slide.back.doneAt)} going back)`, `a card ${overlap.grow.from} of its size (${overlap.open.duration} s, \`${overlap.open.ease}\`)`, `${percent(overlap.doneAt)} of the way in, and a rule`, `fades (${morph.fade.duration} s, \`${morph.fade.ease}\`)`, `box (${morph.fly.duration} s, \`${morph.fly.ease}\`)`, `${percent(morph.doneAt)} of the way in, round it`]],
+    ['references/taste.md', [`${mask.out.duration} s, \`${mask.out.ease}\``, `${slide.to.duration} s, \`${slide.ease}\``, `displaces: ${slide.from.duration} s`, `${slide.veil.duration} s, \`${slide.veil.ease}\`, from the start of the slide`, `${entrance.duration} s, \`${entrance.ease}\`, rising ${entrance.y} px, fading in over ${entrance.fade.duration} s, \`${entrance.fade.ease}\`, ${entrance.stagger} s apart`, `${slide.doneAt} of the way for Slide (${slide.back.doneAt} going back, from the left), ${overlap.doneAt} for Overlap`, `${morph.doneAt} for Morph`, `fading from ${percent(morph.edge.at)} of the way through the flight, \`${morph.edge.ease}\`, gone ${morph.edge.by * 100}% of the way`, `rises in from ${percent(overlap.doneAt)} of the way, as the card grows`, `\`${overlap.edge.ease}\`, whole ${percent(overlap.edge.by)} of the way through the grow`, `${-headline.from.yPercent}% of its height above its line, ${headline.from.z} px in front of the page and ${headline.x} px across, turned ${headline.from.rotationX}° on an axis near its foot, over ${headline.drop.duration} s, \`${headline.drop.ease ?? headline.ease}\`, in a perspective of ${headline.perspective} px`, `fading in from ${headline.fade.at} s over ${headline.fade.duration} s, \`${headline.fade.ease}\``, `${headline.stagger} s apart along a line, and each line ${headline.lineStagger} s after the one above`]],
     ['references/brief-to-spec.md', [`${mask.out.duration}s ${mask.out.ease}`, `${slide.to.duration}s ${slide.ease}`, `${-slide.from.xPercent}% the other way`, `${percent(slide.doneAt)} of the way in (${percent(slide.back.doneAt)} back)`]]
   ])('%s quotes what timings.js says', (file, quoted) => {
     const text = read(skill, file);
@@ -173,7 +173,7 @@ describe('what points into the guide', () => {
   test('every recipe the catalog links to is a file, and imports only what ships beside it', () => {
     const recipes = [...read(skill, 'recipes', 'index.md').matchAll(/\]\((\w+\.js)\)/g)].map(([, file]) => file);
 
-    expect(recipes).toEqual(expect.arrayContaining(['mask.js', 'slide.js', 'instant.js', 'overlap.js']));
+    expect(recipes).toEqual(expect.arrayContaining(['mask.js', 'slide.js', 'instant.js', 'overlap.js', 'morph.js']));
 
     for (const file of new Set(recipes)) {
       for (const [, from] of read(skill, 'recipes', file).matchAll(/from '([^']+)'/g)) {
@@ -189,7 +189,7 @@ describe('what points into the guide', () => {
       .filter(file => file.endsWith('.js'))
       .flatMap(file => [...read(skill, 'recipes', file).matchAll(/className = '([\w-]+)'/g)].map(([, name]) => name));
 
-    expect(made).toEqual(expect.arrayContaining(['slide-veil', 'overlap-blur', 'overlap-edge']));
+    expect(made).toEqual(expect.arrayContaining(['slide-veil', 'overlap-blur', 'overlap-edge', 'morph-wash', 'morph-edge']));
 
     for (const name of made) expect(css, `page.css should style .${name}`).toMatch(new RegExp(`^\\.${name} \\{`, 'm'));
   });

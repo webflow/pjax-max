@@ -74,3 +74,42 @@ h1 {
   border-top: 1px solid var(--rule);
   color: var(--muted);
 }
+
+/* Morph's tile and the figure it becomes on About: one drawing, in a frame
+   with the page's rule round it on the card and none on the figure, so the
+   rule flies in with it and fades. The link round the tile is one of its
+   ancestors, which don't fade, so it draws no box of its own: its border
+   would stay on screen, empty, as the tile flew out of it. */
+.try .has-tile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+}
+
+.tile,
+.plate {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.tile {
+  flex: none;
+  width: 64px;
+  outline: 1px solid var(--rule);
+  outline-offset: -1px;
+}
+
+.plate {
+  width: min(100%, 320px);
+  margin: 0 0 48px;
+}
+
+.tile svg,
+.plate svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  fill: currentColor;
+}

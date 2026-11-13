@@ -130,6 +130,51 @@ function inPlace(view, anchor) {
   return still;
 }
 
+// Where a glyph lands: each number of its start (headline.from) at rest, 1
+// for an opacity or a scale and 0 for the rest.
+const LANDED = Object.fromEntries(Object.entries(timings.headline.from)
+  .filter(([, value]) => typeof value === 'number')
+  .map(([key]) => [key, /^(opacity|scale)/.test(key) ? 1 : 0]));
+
+/**
+ * Leave an element out of its page's entrance: one a transition brings in
+ * itself, as Morph flies its target, mustn't enter as well. It, and
+ * anything it's inside that would enter, is shown as it is and dropped from
+ * the entrance (enter() finds it no longer marked). A headline that's it or
+ * in it lands whole, as type flies: its glyphs are put where their own
+ * entrance would leave them, and it no longer enters a glyph at a time.
+ * Call it in the in half, after prepare() has hidden the view and before
+ * it's seen. Each keeps the layer page.css gave it for its entrance: the
+ * hint is read before the attribute that gives it goes, and written in
+ * (house rule 28).
+ */
+export function exempt(el, view) {
+  const entering = [];
+
+  for (let at = el.closest('[data-entrance]'); at && view.contains(at); at = at.parentElement?.closest('[data-entrance]')) entering.push(at);
+
+  const headlines = [el, ...el.querySelectorAll('[data-split]')].filter(headline => headline.hasAttribute('data-split'));
+  // Read together, then written.
+  const hints = entering.map(at => getComputedStyle(at).willChange);
+
+  entering.forEach((at, i) => {
+    if (!at.style.willChange && hints[i] !== 'auto') at.style.willChange = hints[i];
+    at.removeAttribute('data-entrance');
+  });
+  // At rest first, so GSAP's cache matches what's handed back.
+  if (entering.length) gsap.set(entering, { autoAlpha: 1, y: 0 });
+  handBack(entering);
+
+  for (const headline of headlines) {
+    const glyphs = (lines.get(headline) ?? []).flat();
+
+    headline.removeAttribute('data-split');
+    headline.style.removeProperty('perspective');
+    if (glyphs.length) gsap.set(glyphs, LANDED);
+    handBack(glyphs);
+  }
+}
+
 /**
  * The first page is prepared by hand, as onEnter only runs on navigation;
  * then the critical CSS's cover is lifted. It was painted by the server.
