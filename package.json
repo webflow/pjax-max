@@ -1,10 +1,12 @@
 {
-  "name": "pjax-max",
+  "name": "@webflow/pjax-max",
   "version": "5.0.0",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "description": "Lightweight PJAX library for page transitions",
-  "homepage": "https://skyline.webflow.io/pjax-max",
   "source": "src/pjax-max.js",
   "main": "./dist/pjax-max.cjs",
   "module": "./dist/pjax-max.js",

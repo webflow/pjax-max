@@ -7,7 +7,7 @@ Contents: [Turn the diagnostics on](#turn-the-diagnostics-on) · [Definition of 
 ## Turn the diagnostics on
 
 ```js
-import { debug } from 'pjax-max/debug';
+import { debug } from '@webflow/pjax-max/debug';
 
 const core = new Core({ transitions, debug });
 window.core = core; // while you work, for the checks below
@@ -39,7 +39,7 @@ Run each of these in the browser, on the real site, and note what you saw. Repor
 [`scripts/check.mjs`](../scripts/check.mjs) does the list above in a real browser, in about a minute, and prints what it saw for each item. Run it first, before reading code or writing checks of your own: a FAIL names what it saw, and the third note below says which section of [When something is wrong](#when-something-is-wrong) to read for it. Start the site's dev server, then, from the project:
 
 ```bash
-node node_modules/pjax-max/skills/pjax-max/scripts/check.mjs http://localhost:5173/ --out .pjax-max-check
+node node_modules/@webflow/pjax-max/skills/pjax-max/scripts/check.mjs http://localhost:5173/ --out .pjax-max-check
 ```
 
 It follows the links on that page (each named `data-transition` first), by real clicks, and reports PASS or FAIL with the evidence: whether each navigation happened in place and came to rest with one view, what was left inline, whether anything showed before its entrance, back and forward, a second click mid-navigation, an uncached page on a slow connection, a scrolled start, reduced motion, a narrow screen, and the console. With the diagnostics on it also lists which transition ran for each navigation. Write your own checks only for what it doesn't cover: things specific to the site, like a menu or a form that has to keep working.
@@ -89,7 +89,7 @@ To wait for a navigation from a script: `await core.redirect('/about', 'slide')`
 
 ## When something is wrong
 
-**If the code came from a recipe, compare it with the shipped one before changing anything:** `diff` the project's copy against `node_modules/pjax-max/skills/pjax-max/recipes/`. A recipe's body is what was proven, and the copy should differ only where [`page.md`](../recipes/page.md) says to adapt it (`SELECTORS` and `INK` in `layers.js`, the numbers in `timings.js`). Any other difference is the first suspect: restore that part of the file, then look further only if the fault remains.
+**If the code came from a recipe, compare it with the shipped one before changing anything:** `diff` the project's copy against `node_modules/@webflow/pjax-max/skills/pjax-max/recipes/`. A recipe's body is what was proven, and the copy should differ only where [`page.md`](../recipes/page.md) says to adapt it (`SELECTORS` and `INK` in `layers.js`, the numbers in `timings.js`). Any other difference is the first suspect: restore that part of the file, then look further only if the fault remains.
 
 ### A half never finishes
 
@@ -99,7 +99,7 @@ A half ends when it calls `done()` or when the promise it returns settles. Until
 
 | Cause | Fix |
 |---|---|
-| A recipe's `in` (Slide's, Overlap's) ends part-way, by `doneAt(tl, …, done)` at its end, and that call is missing or changed. | Diff the file against the shipped recipe in `node_modules/pjax-max/skills/pjax-max/recipes/` and restore it. Don't return the timeline instead: the half then ends late, and the page's entrance waits for the whole transition. |
+| A recipe's `in` (Slide's, Overlap's) ends part-way, by `doneAt(tl, …, done)` at its end, and that call is missing or changed. | Diff the file against the shipped recipe in `node_modules/@webflow/pjax-max/skills/pjax-max/recipes/` and restore it. Don't return the timeline instead: the half then ends late, and the page's entrance waits for the whole transition. |
 | The method starts an animation and returns nothing. | Return the tween or timeline, or call `done()` in its `onComplete`. |
 | The method is `async` and awaits something that never resolves. | `next` is the exception: if the page can't be loaded it stays pending while the browser loads it, and resolves with the page that was left if that one [comes back](#the-page-comes-back-a-second-after-a-click). Anything else you await must resolve. |
 | The animation was killed, or its target isn't in the document. | Don't `kill()` a tween a half returned. Check the selector. |
@@ -144,7 +144,7 @@ The diagnostics name the option. The mistakes behind most of these:
 | `onLeave: fn`, `onEnter: fn` | Arrays: `onLeave: [fn]` |
 | `pageEntrance: fn` | `pageEntrance: { default: fn }` |
 | `data-transition="slide"` with no `slide` key | Add the key, or fix the name. |
-| `debug: true` | `debug` from `pjax-max/debug` |
+| `debug: true` | `debug` from `@webflow/pjax-max/debug` |
 
 ### Markup the router can't use
 

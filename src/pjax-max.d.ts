@@ -2,7 +2,7 @@
  * pjax-max: page transitions for multi-page sites. The page needs a
  * `[data-router-wrapper]` holding one `[data-router-view="slug"]`.
  *
- *   import { Core, Transition } from 'pjax-max';
+ *   import { Core, Transition } from '@webflow/pjax-max';
  *   new Core({ transitions: { default: MyTransition } });
  *
  * `D` throughout is the shape of your views' `data-router-data`, and `S`
@@ -285,9 +285,9 @@ export interface CoreOptions<D extends ViewData = ViewData> {
   /** View slug, or `default`, → function run after the in half, and once for the first page. */
   pageEntrance?: Record<string, (context: EntranceContext<D>) => void>;
   /**
-   * The merge from `pjax-max/head`, which keeps marked elements outside the
+   * The merge from `@webflow/pjax-max/head`, which keeps marked elements outside the
    * wrapper in step with each page, in `<head>` and `<body>`:
-   * `import { head } from 'pjax-max/head'`. Called once the incoming view
+   * `import { head } from '@webflow/pjax-max/head'`. Called once the incoming view
    * and its title are in, before `NAVIGATE_IN`; the scripts it adds run
    * then, as a page load runs them. Anything else is ignored.
    */
@@ -323,7 +323,7 @@ export interface CoreOptions<D extends ViewData = ViewData> {
    */
   prefetch?: { concurrency?: number };
   /**
-   * Development diagnostics: `import { debug } from 'pjax-max/debug'` and
+   * Development diagnostics: `import { debug } from '@webflow/pjax-max/debug'` and
    * pass it. They report, in the console, mistakes that otherwise fail
    * silently: an ignored option or transition, a half that never finishes,
    * why a navigation became a normal page load. Not a boolean: `true` only

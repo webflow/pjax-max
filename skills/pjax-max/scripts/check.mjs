@@ -4,7 +4,7 @@
 // place, back and forward included. It can't judge how a transition looks;
 // pass --out and look at the frames it saves for that.
 //
-//   node node_modules/pjax-max/skills/pjax-max/scripts/check.mjs http://localhost:5173/
+//   node node_modules/@webflow/pjax-max/skills/pjax-max/scripts/check.mjs http://localhost:5173/
 //
 //   --links 6        how many of the start page's links to follow (default 6)
 //   --settle 8000    the longest a page may take to come to rest, in ms

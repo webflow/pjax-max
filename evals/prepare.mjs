@@ -120,11 +120,11 @@ for (const [config, pkg] of Object.entries(templates)) {
 
     edit(join(broken, 'src', 'main.js'), text => [
       ...(Object.hasOwn(exports, './debug') ? [] : [
-        ["import { debug } from 'pjax-max/debug';\n", ''],
+        ["import { debug } from '@webflow/pjax-max/debug';\n", ''],
         ['\n  // Diagnostics in the console, in development only.\n  debug: import.meta.env.DEV && debug\n', '\n']
       ]),
       ...(Object.hasOwn(exports, './head') ? [] : [
-        ["import { head } from 'pjax-max/head';\n", ''],
+        ["import { head } from '@webflow/pjax-max/head';\n", ''],
         ['  head,\n', '  head: true,\n']
       ])
     ].reduce((done, [from, to]) => swap(done, from, to), text));

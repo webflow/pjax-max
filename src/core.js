@@ -83,7 +83,7 @@ const createAnnouncer = () => {
  *   `{ view, from, trigger, location, data, transition }`. `transition` is
  *   the Transition instance whose `in` brought the view in. `from`,
  *   `trigger` and `transition` are null on the first page.
- * - `head`: the merge from `pjax-max/head`, which keeps marked elements
+ * - `head`: the merge from `@webflow/pjax-max/head`, which keeps marked elements
  *   outside the wrapper in step with each page. Called once the incoming
  *   view and its title are in, before `NAVIGATE_IN`; the scripts it adds
  *   run then, as a page load runs them. Anything else is ignored.
@@ -100,7 +100,7 @@ const createAnnouncer = () => {
  *   once the view is in place. Event details and `core.location` keep it.
  *   A link to an anchor on the page on screen is the browser's, and keeps
  *   its anchor. Default false.
- * - `debug`: the diagnostics exported by `pjax-max/debug`, while you build.
+ * - `debug`: the diagnostics exported by `@webflow/pjax-max/debug`, while you build.
  *   They say in the console what would otherwise fail silently.
  *
  * Events, with their payload in `event.detail`:
@@ -753,7 +753,7 @@ export default class Core extends EventTarget {
 
     this.location = toLocation(location.href);
 
-    if (debug === true) console.warn("pjax-max: debug takes { debug } from 'pjax-max/debug', not true.");
+    if (debug === true) console.warn("pjax-max: debug takes { debug } from '@webflow/pjax-max/debug', not true.");
     else if (debug) hooks = debug(this, options, { Transition, Renderer, signal });
 
     const page = parsePage(document.cloneNode(true), withoutHash(this.location.href));

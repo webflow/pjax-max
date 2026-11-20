@@ -30,7 +30,7 @@ The script is page.md's, with two changes:
 - **No `current()`:** Webflow marks the current link itself, and the recipe moves `aria-current` to match.
 
 ```js
-import { Core } from 'pjax-max';
+import { Core } from '@webflow/pjax-max';
 import { Mask } from './transitions/mask.js';
 import { finishTail } from './transitions/layers.js';
 import { enter, firstPage, motion, paint, prepare } from './transitions/entrance.js';
@@ -83,7 +83,7 @@ It does this once the old view has left the document: at once under Mask, and at
 
 ## What it doesn't
 
-- **Page custom code** is outside the view, so it doesn't run again. Hand the page's head and before-`</body>` code to the head merge (`head`, from `pjax-max/head`, in Core's options), and wrap each in a zone: `<!-- pjax-zone:page --> … <!-- /pjax-zone:page -->`. Custom code takes HTML comments.
+- **Page custom code** is outside the view, so it doesn't run again. Hand the page's head and before-`</body>` code to the head merge (`head`, from `@webflow/pjax-max/head`, in Core's options), and wrap each in a zone: `<!-- pjax-zone:page --> … <!-- /pjax-zone:page -->`. Custom code takes HTML comments.
 - **An Embed's `<script>` in the view** runs only with `runViewScripts: true` (README, View Scripts).
 - **Analytics** get a page view only if you send one, from `NAVIGATE_IN`.
 - **Checkout** loads in full. Put `data-router-disabled` on the Cart element, around its checkout button. Do the same on any link to the checkout, the PayPal checkout or the order confirmation.

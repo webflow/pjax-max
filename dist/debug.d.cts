@@ -1,8 +1,8 @@
 /**
  * Diagnostics for development, as Core's `debug` option:
  *
- *   import { Core } from 'pjax-max';
- *   import { debug } from 'pjax-max/debug';
+ *   import { Core } from '@webflow/pjax-max';
+ *   import { debug } from '@webflow/pjax-max/debug';
  *   new Core({ transitions, debug });
  *
  * They say, in the console, what would otherwise go wrong silently:

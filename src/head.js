@@ -3,7 +3,7 @@
  * page, in `<head>` and in `<body>` (anything inside `[data-router-wrapper]`
  * is the view's). Hand it to Core as its `head` option:
  *
- *   import { head } from 'pjax-max/head';
+ *   import { head } from '@webflow/pjax-max/head';
  *   new Core({ transitions, head });
  *
  * Elements carrying the key attribute (`attribute`, default

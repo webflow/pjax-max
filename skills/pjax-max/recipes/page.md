@@ -87,8 +87,8 @@ Bring [`page.css`](page.css) into the site's stylesheet and keep the site's own 
 Copy the recipes you use into the project, together with `layers.js`, `timings.js` and `entrance.js`, keeping them side by side. Instant and Morph build on Mask: copy `mask.js` with either. Then:
 
 ```js
-import { Core } from 'pjax-max';
-import { debug } from 'pjax-max/debug';
+import { Core } from '@webflow/pjax-max';
+import { debug } from '@webflow/pjax-max/debug';
 import { Instant } from './transitions/instant.js';
 import { Mask } from './transitions/mask.js';
 import { Morph } from './transitions/morph.js';
