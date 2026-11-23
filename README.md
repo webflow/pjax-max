@@ -679,6 +679,8 @@ So to focus something else, put focus in the new view: the new page's heading fr
 
 pjax-max can prefetch pages and store them in the cache for instant navigation.
 
+However it's started, a prefetched page is parsed when the main thread is next idle (or after two seconds), not the moment its response is in: parsing a page is a long task on a phone, and one landing in a transition's frames would drop them. A navigation waiting on the page has it parsed at once.
+
 ### Critical Prefetch
 
 Fetched as soon as the browser is idle after load (and after each navigation). Use for primary navigation links:

@@ -1997,6 +1997,33 @@ describe('cache, prefetch and precache', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  test('a prefetched page is parsed once the page is idle, or at once for a navigation waiting on it', async () => {
+    const idles = [];
+
+    window.requestIdleCallback = fn => idles.push(fn);
+    try {
+      start();
+      core.prefetch('/about');
+      await tick();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(core.cache.has(`${ORIGIN}/about`)).toBe(false);
+
+      idles.splice(0).forEach(fn => fn());
+      await tick();
+
+      expect(core.cache.has(`${ORIGIN}/about`)).toBe(true);
+
+      core.prefetch('/work');
+      await core.redirect('/work');
+
+      expect(location.pathname).toBe('/work');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      delete window.requestIdleCallback;
+    }
+  });
+
   test('navigating during a prefetch reuses the request', async () => {
     start();
     core.prefetch(['/about']);
@@ -2020,7 +2047,7 @@ describe('cache, prefetch and precache', () => {
     document.querySelector('nav').insertAdjacentHTML('beforeend', '<a id="hover" href="/work" data-prefetch="hover"><span>w</span></a>');
     document.querySelector('#hover span').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
     document.querySelector('#hover').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    await tick();
+    await tick(5);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(core.cache.has(`${ORIGIN}/work`)).toBe(true);
@@ -2118,7 +2145,7 @@ describe('cache, prefetch and precache', () => {
     start();
     core.precache('/about', html('about', 'Posted'));
     core.prefetch('/old');
-    await tick();
+    await tick(5);
 
     expect(core.cache.get(`${ORIGIN}/about`).page.title).toBe('Posted');
     expect(core.cache.get(`${ORIGIN}/old`).page.title).toBe('About');
@@ -2238,12 +2265,12 @@ describe('cache bound and prefetch limits', () => {
     });
     start({ cache: { size: 2 } });
     core.prefetch('/old');
-    await tick();
+    await tick(5);
 
     expect(paths()).toEqual(['/', '/a', '/old']);
 
     core.prefetch('/b');
-    await tick();
+    await tick(5);
 
     expect(paths()).toEqual(['/', '/b']);
   });
