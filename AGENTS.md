@@ -8,7 +8,7 @@ If you are here to *use* pjax-max in a site, this is the wrong file: read `skill
 
 pjax-max is a lightweight (~5.5KB gzipped), zero-dependency PJAX library for page transitions. It intercepts link clicks, fetches pages with the Fetch API, swaps the view element, and updates history — no full page reloads.
 
-This is the **public, general-purpose** library. Webflow's IX3-specific tooling lives in a separate private repo that depends on this one and adds only configuration and lifecycle glue — no core source. If something can't be expressed through `renderers`, `transitions`, `choose`, `onEnter`/`onLeave`, `pageEntrance`, `head`, `precache`, or `runViewScripts`, add the general option here rather than forking.
+This is a **general-purpose** library. If something can't be expressed through `renderers`, `transitions`, `choose`, `onEnter`/`onLeave`, `pageEntrance`, `head`, `precache`, or `runViewScripts`, add the general option here rather than forking.
 
 ## Commands
 
