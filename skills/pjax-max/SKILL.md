@@ -4,7 +4,7 @@ description: Page transitions with pjax-max on multi-page sites (static HTML, As
 license: MIT
 metadata:
   library: pjax-max
-  library-version: "5.0.0"
+  library-version: "5.0.1"
 ---
 
 # pjax-max
