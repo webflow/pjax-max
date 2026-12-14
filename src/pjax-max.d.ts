@@ -407,7 +407,9 @@ export class Core<D extends ViewData = ViewData, S extends EntryState = EntrySta
    * Fetch pages into the cache ahead of time. URLs already cached or in
    * flight are skipped. With `intent`, as hover prefetch does, at most
    * `prefetch.concurrency` such fetches run: the oldest is aborted for a new
-   * one, unless a navigation is waiting on it.
+   * one, unless a navigation is waiting on it. A page that has come in is
+   * parsed when the main thread is next idle (2s at most), or at once if a
+   * navigation is waiting on it.
    */
   prefetch(links: string | Element | Iterable<string | Element> | null | undefined, options?: { intent?: boolean }): void;
   /**
