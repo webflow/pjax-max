@@ -592,7 +592,7 @@ const core = new Core({ renderers: { product: Product } });
 
 ## Best Practices
 
-pjax-max leaves the animation to you. These are the rules the pjax-max docs site follows, with the reasons that are easy to miss.
+pjax-max leaves the animation to you. These are the rules the docs site (coming soon) follows, with the reasons that are easy to miss.
 
 **Animate a mask, not the view.** A view is the whole page, most of it off screen: fading it composites all of it, and the next one has to come in the same way. Cover the page instead, with a fixed layer the size of the screen, over the content and under the header, in the next page's color. Swap the views beneath it, and then switch it off rather than fading it — `gsap.set(mask, { autoAlpha: 0 })`. Don't give a fixed header a background of its own, which would keep the old page's color over the mask: paint the page's color behind it in a layer under the mask, which the mask covers too, and the header stays put while the page changes under it.
 
@@ -678,6 +678,8 @@ So to focus something else, put focus in the new view: the new page's heading fr
 ## Prefetching
 
 pjax-max can prefetch pages and store them in the cache for instant navigation.
+
+However it's started, a prefetched page is parsed when the main thread is next idle (or after two seconds), not the moment its response is in: parsing a page is a long task on a phone, and one landing in a transition's frames would drop them. A navigation waiting on the page has it parsed at once.
 
 ### Critical Prefetch
 

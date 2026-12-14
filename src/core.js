@@ -180,6 +180,7 @@ export default class Core extends EventTarget {
     const inflight = new Map();
     const aborts = new Map();
     const intents = [];
+    const hurries = new Map();
     // Pages the cache keeps whatever its size: on screen or in a navigation,
     // and precached ones, which may not be fetchable again.
     const held = new Set();
@@ -326,6 +327,7 @@ export default class Core extends EventTarget {
     // `priority`: a prefetch nobody has reached for yet asks for 'low', so it never takes the
     // link from what the page on screen is loading; a navigation, or an intent's, the default.
     const fetchPage = async (url, abort, prefetched, priority) => {
+      const hurried = prefetched && new Promise(resolve => hurries.set(url, resolve));
       const response = await fetch(url, priority ? { mode: 'same-origin', signal: abort, priority } : { mode: 'same-origin', signal: abort });
 
       const type = response.headers.get('content-type');
@@ -337,7 +339,17 @@ export default class Core extends EventTarget {
       }
 
       const finalUrl = withoutHash(response.url || url);
-      const page = parsePage(await response.text(), finalUrl);
+      const html = await response.text();
+
+      if (prefetched) {
+        const at = intents.indexOf(url);
+
+        if (at >= 0) intents.splice(at, 1);
+        await Promise.race([hurried, new Promise(idle)]);
+        if (abort.aborted) return null;
+      }
+
+      const page = parsePage(html, finalUrl);
 
       if (page) {
         if (!cache.has(finalUrl)) cache.set(finalUrl, page);
@@ -359,6 +371,7 @@ export default class Core extends EventTarget {
       const at = intents.indexOf(key);
 
       if (at >= 0) intents.splice(at, 1);
+      hurries.get(key)?.();
 
       let page = null;
 
@@ -387,6 +400,7 @@ export default class Core extends EventTarget {
         if (at >= 0) intents.splice(at, 1);
         inflight.delete(key);
         aborts.delete(key);
+        hurries.delete(key);
       });
 
       if (intent && intents.push(key) > concurrency) aborts.get(intents.shift()).abort();
@@ -699,7 +713,9 @@ export default class Core extends EventTarget {
      * URL string, or any iterable of them. URLs already cached or in flight
      * are skipped. With `intent`, as hover prefetch does, at most
      * `prefetch.concurrency` such fetches run: the oldest is aborted for a
-     * new one, unless a navigation is waiting on it.
+     * new one, unless a navigation is waiting on it. A page that has come in
+     * is parsed when the main thread is next idle (2s at most), or at once
+     * if a navigation is waiting on it.
      */
     this.prefetch = (links, { intent } = {}) => {
       for (const link of each(links)) {
