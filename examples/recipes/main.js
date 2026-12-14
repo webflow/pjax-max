@@ -1,7 +1,7 @@
 // The recipes, wired as skills/pjax-max/recipes/page.md describes, and
 // imported from where they ship: what runs here is what an agent copies.
-import { Core } from 'pjax-max';
-import { debug } from 'pjax-max/debug';
+import { Core } from '@webflow/pjax-max';
+import { debug } from '@webflow/pjax-max/debug';
 import { Instant } from '../../skills/pjax-max/recipes/instant.js';
 import { Mask } from '../../skills/pjax-max/recipes/mask.js';
 import { Morph } from '../../skills/pjax-max/recipes/morph.js';

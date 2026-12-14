@@ -1,7 +1,7 @@
 import './style.css';
-import { Core } from 'pjax-max';
-import { debug } from 'pjax-max/debug';
-import { head } from 'pjax-max/head';
+import { Core } from '@webflow/pjax-max';
+import { debug } from '@webflow/pjax-max/debug';
+import { head } from '@webflow/pjax-max/head';
 import { Slide } from './transitions/slide.js';
 import { finishTail } from './transitions/layers.js';
 import { enter, firstPage, motion, paint, prepare } from './transitions/entrance.js';
@@ -42,7 +42,7 @@ const core = new Core({
 // onEnter only runs on navigation: the first page is prepared by hand.
 firstPage();
 
-// For the checks in node_modules/pjax-max/skills/pjax-max/references/verify.md.
+// For the checks in node_modules/@webflow/pjax-max/skills/pjax-max/references/verify.md.
 if (import.meta.env.DEV) window.core = core;
 
 // The "more about us" panel on the About page. Its view is swapped in and

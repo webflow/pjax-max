@@ -10,14 +10,14 @@ Built on top of the browser's native History API, Fetch API, and EventTarget.
 
 Everything an AI coding agent needs to use pjax-max well ships in the package:
 
-- **The guide**, `node_modules/pjax-max/skills/pjax-max/`: how to set a page up, how to turn a description or a reference site into one of the proven transition recipes, and how to verify the result in a browser. It is an [Agent Skill](https://agentskills.io), so it can also be installed for your agent with `npx skills add webflow/pjax-max`.
-- **The types**, `dist/pjax-max.d.ts`: the whole core API in one file. `pjax-max/debug` and `pjax-max/head` have their own.
-- **The diagnostics**, [`pjax-max/debug`](#debugging): the mistakes that otherwise fail silently, said in the console, each with the section of the guide that fixes it.
+- **The guide**, `node_modules/@webflow/pjax-max/skills/pjax-max/`: how to set a page up, how to turn a description or a reference site into one of the proven transition recipes, and how to verify the result in a browser. It is an [Agent Skill](https://agentskills.io), so it can also be installed for your agent with `npx skills add webflow/pjax-max`.
+- **The types**, `dist/pjax-max.d.ts`: the whole core API in one file. `@webflow/pjax-max/debug` and `@webflow/pjax-max/head` have their own.
+- **The diagnostics**, [`@webflow/pjax-max/debug`](#debugging): the mistakes that otherwise fail silently, said in the console, each with the section of the guide that fixes it.
 - **The check**, [`skills/pjax-max/scripts/check.mjs`](#checking-a-site): the guide's definition of done, run against your dev server in a real browser in about a minute.
 
 A prompt to start from:
 
-> Add page transitions to this site with pjax-max. If it isn't installed, install pjax-max and gsap. Then read node_modules/pjax-max/skills/pjax-max/SKILL.md and follow it: set the pages up as it describes, and use its Mask recipe as the default transition, with an entrance on every page. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked.
+> Add page transitions to this site with pjax-max. If it isn't installed, install @webflow/pjax-max and gsap. Then read node_modules/@webflow/pjax-max/skills/pjax-max/SKILL.md and follow it: set the pages up as it describes, and use its Mask recipe as the default transition, with an entrance on every page. Before you call it done, verify it in a browser against the skill's checklist and tell me what you checked.
 
 There are more in [`skills/pjax-max/assets/prompts.json`](skills/pjax-max/assets/prompts.json): one for each recipe, one for matching a reference, one for fixing a transition.
 
@@ -28,7 +28,7 @@ To have your agent read the guide whenever it touches a transition, add this to 
 ## Page transitions
 
 This site's page transitions are pjax-max. Before writing or changing one,
-read `node_modules/pjax-max/skills/pjax-max/SKILL.md` and follow it: start
+read `node_modules/@webflow/pjax-max/skills/pjax-max/SKILL.md` and follow it: start
 from its recipes, hold any new motion to its house rules
 (`references/taste.md`), and verify in a browser with its check script
 (`scripts/check.mjs`) before calling the work done. Before changing a
@@ -41,17 +41,17 @@ quietly does the wrong thing.
 ## Install
 
 ```bash
-npm install pjax-max
+npm install @webflow/pjax-max
 ```
 
 ```js
-import { Core, Renderer, Transition } from 'pjax-max';
+import { Core, Renderer, Transition } from '@webflow/pjax-max';
 ```
 
 Or via CDN:
 
 ```html
-<script src="https://unpkg.com/pjax-max"></script>
+<script src="https://unpkg.com/@webflow/pjax-max"></script>
 <script>
   const { Core, Renderer, Transition } = PjaxMax;
 </script>
@@ -83,7 +83,7 @@ pjax-max requires two data attributes in your markup:
 ## Quick Start
 
 ```js
-import { Core, Transition } from 'pjax-max';
+import { Core, Transition } from '@webflow/pjax-max';
 import { gsap } from 'gsap';
 
 const mask = document.querySelector('.mask'); // fixed, full screen, under the header
@@ -135,13 +135,13 @@ const core = new Core({
   onLeave: [ ... ],      // Functions called at the start of every out transition
   onEnter: [ ... ],      // Functions called at the start of every in transition
   pageEntrance: { ... }, // Functions called after the in transition completes, keyed by namespace
-  head,                  // Merge marked <head> and <body> elements across pages, from 'pjax-max/head' (see Head & Body Merging)
+  head,                  // Merge marked <head> and <body> elements across pages, from '@webflow/pjax-max/head' (see Head & Body Merging)
   runViewScripts: false, // Execute <script> tags inside the incoming view (default false)
   manualScrollRestoration: false, // Scroll to top after each navigation (default false)
   cleanAnchors: false,   // Drop a URL's #anchor from the address bar once the page is at it (default false; see Anchors in the address bar)
   cache: { size: 10, ttl: 300000 }, // Pages the cache holds, and ms an unvisited prefetch stays fresh (see Cache size)
   prefetch: { concurrency: 2 },     // Hover prefetches that run at once; a new one aborts the oldest
-  debug,                 // Development diagnostics, from 'pjax-max/debug' (see Debugging)
+  debug,                 // Development diagnostics, from '@webflow/pjax-max/debug' (see Debugging)
 });
 ```
 
@@ -749,11 +749,11 @@ const core = new Core({ cache: { size: 30, ttl: 60_000 } });
 
 ## Head & Body Merging
 
-By default only the view inside `data-router-wrapper` changes between pages. Everything else — meta tags, stylesheets, analytics snippets, a header that differs per page — stays as it was on first load. The merge in `pjax-max/head` reconciles those regions, handed to Core as its `head` option:
+By default only the view inside `data-router-wrapper` changes between pages. Everything else — meta tags, stylesheets, analytics snippets, a header that differs per page — stays as it was on first load. The merge in `@webflow/pjax-max/head` reconciles those regions, handed to Core as its `head` option:
 
 ```js
-import { Core } from 'pjax-max';
-import { head } from 'pjax-max/head';
+import { Core } from '@webflow/pjax-max';
+import { head } from '@webflow/pjax-max/head';
 
 const core = new Core({
   transitions: { default: Mask },
@@ -799,7 +799,7 @@ A script whose markup is the same on both pages doesn't run again. A zone is rep
 `createHead()` makes the merge with settings of your own:
 
 ```js
-import { createHead } from 'pjax-max/head';
+import { createHead } from '@webflow/pjax-max/head';
 
 const core = new Core({
   head: createHead({
@@ -889,8 +889,8 @@ A link to a file never gets this far when the browser [keeps it](#disabling-pjax
 ## Debugging
 
 ```js
-import { Core } from 'pjax-max';
-import { debug } from 'pjax-max/debug';
+import { Core } from '@webflow/pjax-max';
+import { debug } from '@webflow/pjax-max/debug';
 
 const core = new Core({ transitions, debug });
 ```
@@ -919,7 +919,7 @@ Every warning ends with the section of the guide that covers it (`skills/pjax-ma
 With the dev server running, and `playwright-core` in the project (it drives the Chrome you already have):
 
 ```bash
-node node_modules/pjax-max/skills/pjax-max/scripts/check.mjs http://localhost:5173/ --out frames
+node node_modules/@webflow/pjax-max/skills/pjax-max/scripts/check.mjs http://localhost:5173/ --out frames
 ```
 
 It follows the page's links by real clicks and says, for each item of the guide's checklist, what it saw: every navigation in place and at rest with one view, nothing left inline, nothing shown before its entrance, back and forward, a second click mid-navigation, an uncached page on a slow connection, a scrolled start, reduced motion, a narrow screen, a clean console. `--out` saves a strip of frames per link, which is the part to look at yourself: the script can tell that a transition ended cleanly, not that it looks right.
@@ -929,7 +929,7 @@ It follows the page's links by real clicks and says, for each item of the guide'
 Types ship with the package. TypeScript doesn't infer an overridden method's parameter from the base class, so annotate it. The type argument is the shape of your views' [data](#view-data):
 
 ```ts
-import { Core, Transition, type InContext, type OutContext } from 'pjax-max';
+import { Core, Transition, type InContext, type OutContext } from '@webflow/pjax-max';
 
 type Data = { backgroundColor: string };
 
@@ -999,7 +999,7 @@ npm run build     # tsup -> dist/
 npm run check     # the package's exports and types, as published
 ```
 
-[`examples/recipes`](examples/recipes) runs the recipes as they ship. The docs site, which doubles as the demo (each transition has a live page of its own), lives in [webflow/library-docs](https://github.com/webflow/library-docs). Contributors, and their agents, start at [`AGENTS.md`](AGENTS.md).
+[`examples/recipes`](examples/recipes) runs the recipes as they ship. Contributors, and their agents, start at [`AGENTS.md`](AGENTS.md).
 
 ## License
 
@@ -1007,4 +1007,4 @@ npm run check     # the package's exports and types, as published
 
 pjax-max's markup and API follow [Highway.js](https://github.com/Dogstudio/highway) (MIT, © [Dogstudio](https://dogstudio.co/)), which Josh Kirk co-authored.
 
-The Webflow name and logo, used in the docs site's placeholder imagery, are trademarks of Webflow, Inc. and are not covered by the MIT license.
+The MIT license covers the code in this repository. It does not grant any rights to the Webflow name, the Webflow logo, or Webflow's fonts, which are trademarks or proprietary assets of Webflow, Inc.

@@ -97,7 +97,7 @@ describe('what points into the guide', () => {
       expect(text.length, id).toBeGreaterThan(0);
       expect(proven === null || /^\d{4}-\d{2}-\d{2}$/.test(proven), `${id}.proven`).toBe(true);
 
-      for (const [, path] of text.matchAll(/node_modules\/pjax-max\/([\w./-]*\w)/g)) {
+      for (const [, path] of text.matchAll(/node_modules\/@webflow\/pjax-max\/([\w./-]*\w)/g)) {
         expect(existsSync(join(root, path)), `${id} names ${path}`).toBe(true);
       }
     }
@@ -153,12 +153,12 @@ describe('what points into the guide', () => {
     expect(blocks).toContain(snippet);
 
     // A path from the package's root, or else from the guide's.
-    const paths = [...snippet.matchAll(/`([\w./-]+\.\w+)`/g)].map(([, path]) => path);
+    const paths = [...snippet.matchAll(/`([\w@./-]+\.\w+)`/g)].map(([, path]) => path);
 
-    expect(paths).toContain('node_modules/pjax-max/skills/pjax-max/SKILL.md');
+    expect(paths).toContain('node_modules/@webflow/pjax-max/skills/pjax-max/SKILL.md');
 
     for (const path of paths) {
-      const file = path.startsWith('node_modules/pjax-max/') ? join(root, path.slice('node_modules/pjax-max/'.length)) : join(skill, path);
+      const file = path.startsWith('node_modules/@webflow/pjax-max/') ? join(root, path.slice('node_modules/@webflow/pjax-max/'.length)) : join(skill, path);
 
       expect(existsSync(file), `the snippet names ${path}`).toBe(true);
     }
@@ -167,7 +167,7 @@ describe('what points into the guide', () => {
   test('the README\'s TypeScript example is the one the type test compiles', () => {
     const [, example] = read(root, 'README.md').match(/```ts\n([\s\S]*?)```/);
 
-    expect(example.replace('\'pjax-max\'', '\'../../src/pjax-max.js\'')).toBe(read(root, 'test', 'types', 'readme.ts'));
+    expect(example.replace('\'@webflow/pjax-max\'','\'../../src/pjax-max.js\'')).toBe(read(root, 'test', 'types', 'readme.ts'));
   });
 
   test('every recipe the catalog links to is a file, and imports only what ships beside it', () => {
@@ -178,7 +178,7 @@ describe('what points into the guide', () => {
     for (const file of new Set(recipes)) {
       for (const [, from] of read(skill, 'recipes', file).matchAll(/from '([^']+)'/g)) {
         if (from.startsWith('.')) expect(existsSync(join(skill, 'recipes', from)), `${file} imports ${from}`).toBe(true);
-        else expect(['pjax-max', 'gsap'], `${file} imports ${from}`).toContain(from);
+        else expect(['@webflow/pjax-max', 'gsap'], `${file} imports ${from}`).toContain(from);
       }
     }
   });

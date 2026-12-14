@@ -1,6 +1,6 @@
 # What other routers taught you
 
-pjax-max shares its markup and class names with Highway.js, and most page-transition tutorials are written for Barba. Code written from memory of either will run and quietly do the wrong thing. Read the types (`node_modules/pjax-max/dist/pjax-max.d.ts`) instead of trusting recall, and check this table when porting.
+pjax-max shares its markup and class names with Highway.js, and most page-transition tutorials are written for Barba. Code written from memory of either will run and quietly do the wrong thing. Read the types (`node_modules/@webflow/pjax-max/dist/pjax-max.d.ts`) instead of trusting recall, and check this table when porting.
 
 ## From Highway.js
 
@@ -19,7 +19,7 @@ The markup is the same (`data-router-wrapper`, `data-router-view`, `data-transit
 
 The same in both: the transition removes the old view (`from.remove()`), and the Renderer hooks have the same four names. Unlike Highway, views carry no `data-transition-in` / `data-transition-out` while a half runs: a transition that styles by them sets its own attribute or class in `out` and `in`.
 
-New here, with nothing to port from: `pageEntrance`, `onEnter` / `onLeave` arrays, `head` merging (`pjax-max/head`), `prefetch()` / `precache()` and `data-prefetch`, `runViewScripts`, `manualScrollRestoration`, `cleanAnchors`, state kept on history entries (`core.state` / `setState()`), and the diagnostics in `pjax-max/debug`.
+New here, with nothing to port from: `pageEntrance`, `onEnter` / `onLeave` arrays, `head` merging (`@webflow/pjax-max/head`), `prefetch()` / `precache()` and `data-prefetch`, `runViewScripts`, `manualScrollRestoration`, `cleanAnchors`, state kept on history entries (`core.state` / `setState()`), and the diagnostics in `@webflow/pjax-max/debug`.
 
 ## From Barba
 
