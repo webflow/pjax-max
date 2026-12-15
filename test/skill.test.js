@@ -12,6 +12,7 @@ import * as timings from '../skills/pjax-max/recipes/timings.js';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const skill = join(root, 'skills', 'pjax-max');
 const read = (...path) => readFileSync(join(...path), 'utf8');
+const files = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => (entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)]));
 
 const pkg = JSON.parse(read(root, 'package.json'));
 const main = read(skill, 'SKILL.md');
@@ -32,6 +33,7 @@ describe('SKILL.md', () => {
   });
 
   test('names the version of the library it was written for', () => {
+    expect(field('library')).toBe(pkg.name);
     expect(field('library-version')).toBe(pkg.version);
   });
 
@@ -195,9 +197,23 @@ describe('what points into the guide', () => {
   });
 });
 
-describe('the GSAP it is written for', () => {
-  const files = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => (entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)]));
+describe('the packages it names', () => {
+  // npm has the family's packages under @webflow/ only, and anyone can publish
+  // the short names: an agent sent to one could install someone else's.
+  const short = '(?:pjax-max|scrubreel|runway-scroll|viewlines|gridstone)';
+  const unscoped = new RegExp([
+    `\\b(?:from|import|require)\\s*\\(?\\s*['"\`]${short}(?=['"\`/])`,
+    `\\b(?:npm|pnpm|yarn|bun) (?:i|install|add)\\b[^\\n\`;,]*?\\s${short}(?![\\w/-])`,
+    `(?:unpkg\\.com|jsdelivr\\.net/npm|esm\\.sh|node_modules)/${short}(?![\\w-])`,
+    `(?<![\\w/@.-])${short}/\\w+`
+  ].join('|'), 'g');
 
+  test.each([join(root, 'README.md'), join(root, 'AGENTS.md'), ...files(join(root, 'src')), ...files(skill)].map(file => [file.slice(root.length + 1), file]))('%s names them under their scope', (_, file) => {
+    expect(readFileSync(file, 'utf8').match(unscoped)).toBeNull();
+  });
+});
+
+describe('the GSAP it is written for', () => {
   // GSAP 3, and only it: nothing an agent reads here names another GSAP, or
   // a prerelease.
   test.each([join(root, 'README.md'), join(root, 'AGENTS.md'), ...files(skill)].map(file => [file.slice(root.length + 1), file]))('%s names no GSAP but GSAP 3', (_, file) => {

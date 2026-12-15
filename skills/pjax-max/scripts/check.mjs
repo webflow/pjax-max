@@ -528,7 +528,7 @@ if (JSON_OUT) {
   for (const { name, passed: ok, evidence } of results) console.log(`${ok === null ? 'SKIP' : ok ? 'PASS' : 'FAIL'}  ${name}\n      ${evidence}`);
 
   if (ran.size) console.log(`\nTransitions that ran, by the diagnostics:\n${[...ran].map(line => `  ${line}`).join('\n')}`);
-  else console.log('\nThe diagnostics are off, so which transition ran each time isn\'t known: pass `debug` from pjax-max/debug to Core while you work.');
+  else console.log('\nThe diagnostics are off, so which transition ran each time isn\'t known: pass `debug` from @webflow/pjax-max/debug to Core while you work.');
 
   console.log(`\n${passed} passed, ${failed} failed${skipped ? `, ${skipped} not checked` : ''}.${OUT ? ` Frames are in ${resolve(OUT)}: look at them.` : ' Pass --out <dir> to save frames of each transition, and look at them.'}`);
 }

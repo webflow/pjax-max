@@ -139,10 +139,10 @@ new Core({ cache: { size: 20, ttl: 60000 }, prefetch: { concurrency: 1 } });
 // @ts-expect-error the cache's size is a number of pages
 new Core({ cache: { size: '10' } });
 
-// @ts-expect-error debug takes the diagnostics from pjax-max/debug, not true
+// @ts-expect-error debug takes the diagnostics from @webflow/pjax-max/debug, not true
 new Core({ debug: true });
 
-// @ts-expect-error head takes the merge from pjax-max/head, not true
+// @ts-expect-error head takes the merge from @webflow/pjax-max/head, not true
 new Core({ head: true });
 
 // @ts-expect-error unknown option

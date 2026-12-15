@@ -113,8 +113,8 @@ for (const [config, pkg] of Object.entries(templates)) {
     ["  // Not async, and it returns nothing: done() is called part-way, by\n  // doneAt(), and the timeline plays on past it.\n", '']
   ].reduce((done, [from, to]) => swap(done, from, to), text));
 
-  // A baseline from before the diagnostics and pjax-max/head, one BASELINE
-  // names, has no diagnostics to import, and took head: true.
+  // A baseline from before the diagnostics and @webflow/pjax-max/head, one
+  // BASELINE names, has no diagnostics to import, and took head: true.
   if (config === 'without_skill') {
     const { exports = {} } = JSON.parse(execFileSync('tar', ['-xzOf', bare, 'package/package.json'], { encoding: 'utf8' }));
 
