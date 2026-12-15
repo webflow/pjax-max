@@ -58,9 +58,9 @@ Plain JavaScript in `src/`, ES2022 (private fields and methods), bundled by tsup
 - **`url.js`** — `toLocation` (the public location snapshot) and `withoutHash` (the cache key).
 - **`renderer.js`** — Base class holding page hooks. `add()` appends the incoming view and sets `this.view` to the live element; `update()` sets `document.title`. Core calls the four hooks directly.
 - **`transition.js`** — Base class plus `play(transition, half, context, watch)`, which resolves on `done()` or a returned thenable; `watch` is the diagnostics' hook, if any, and how their summary line knows which transitions ran (views carry no attributes for it). Base `out`/`in` are async; the default `in` removes `from`.
-- **`head.js`** — The third entry, `pjax-max/head`: cross-page `<head>`/`<body>` reconciliation, handed to Core as its `head` option. `createHead(options)` makes the merge; `head` is the default one.
+- **`head.js`** — The third entry, `@webflow/pjax-max/head`: cross-page `<head>`/`<body>` reconciliation, handed to Core as its `head` option. `createHead(options)` makes the merge; `head` is the default one.
 - **`scripts.js`** — `runScripts()`: runs inert scripts already in the document, in their places, as a page load would. Core's alone: it runs the head merge's scripts and the view's.
-- **`debug.js`** — The second entry, `pjax-max/debug`: development diagnostics, handed to Core as its `debug` option. Imports nothing.
+- **`debug.js`** — The second entry, `@webflow/pjax-max/debug`: development diagnostics, handed to Core as its `debug` option. Imports nothing.
 - **`pjax-max.d.ts`, `debug.d.ts`, `head.d.ts`** — Hand-written declarations, copied to `dist/` as `.d.ts` and `.d.cts` by the build.
 
 Outside `src/`:

@@ -3,7 +3,7 @@ name: pjax-max
 description: Page transitions with pjax-max on multi-page sites (static HTML, Astro, Eleventy, WordPress, Rails, any server-rendered pages). Use this whenever a project has pjax-max installed, or the user asks for page transitions, animated navigation between pages, a mask, slide or fade between pages, a transition "like this site" or "like this video", or help with a navigation that freezes, reloads, or leaves the old page on screen, even if they never name pjax-max. It covers the page setup the router needs, turning a description or a reference into a proven transition recipe, wiring it, and verifying it in a browser. Read it before writing any transition. Code written from memory of Highway.js or Barba runs and quietly does the wrong thing.
 license: MIT
 metadata:
-  library: pjax-max
+  library: "@webflow/pjax-max"
   library-version: "5.0.1"
 ---
 

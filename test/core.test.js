@@ -2619,7 +2619,7 @@ describe('head merging', () => {
     expect(document.querySelector('meta[name="description"]').content).toBe('About us');
   });
 
-  test('head: true is ignored: the merge is imported from pjax-max/head', async () => {
+  test('head: true is ignored: the merge is imported from @webflow/pjax-max/head', async () => {
     const about = html('about', 'About', '', '<meta name="description" content="About us" data-pjax-head="description">');
     const home = html('home', 'Home', '', '<meta name="description" content="Home page" data-pjax-head="description">');
 
