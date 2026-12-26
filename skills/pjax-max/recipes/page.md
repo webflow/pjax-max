@@ -43,7 +43,7 @@ This file and [`page.css`](page.css) are all of it: the package has no example s
 What each part is for:
 
 - **`[data-router-wrapper]` and one `[data-router-view="slug"]`**, the view its direct child. Everything that scrolls with the page is inside the view, the footer included, even when it is the same on every page: left outside, it belongs to neither page while two share the screen, and it is on screen with no entrance whenever a page is short or was left scrolled to its end. Only what holds still on screen stays outside the wrapper: the header and the mask.
-- **The header's current-page mark** (`aria-current`) is yours to move: the header is never swapped. The script below does it in `onEnter`.
+- **The header's current-page mark** (`aria-current`) is yours to move: the header is never swapped. The script below does it on `NAVIGATE_TO`, at the click. The header is live while a page comes in, and a link clicked then is followed as its transition ends: marked in `onEnter`, it would look as if the click had done nothing. The same goes for anything else outside the views that says where the visitor is.
 - **A `<title>` of its own on every page.** As each view comes in, pjax-max reads its page's title to screen readers, and once the in half has finished it moves focus left in the old view to the start of the document, as a page load would. Add no announcer or focus reset of your own.
 - **`data-router-data`** on the view: JSON, with the page's `backgroundColor` (any CSS color) and, if the site has themes, its `theme`. Transitions read the next page's color from here before its view is in the document. Leave a key out and the stylesheet's value is used.
 - **`<html style="--bg: …" data-theme="…">`**, rendered by the server for the first paint. After that `paint()` keeps them in step with each incoming view.
@@ -139,7 +139,6 @@ const core = new Core({
   onEnter: [({ to, location, trigger }) => {
     paint(to.data);
     prepare(to.view, trigger === 'popstate' ? null : location.anchor);
-    current(location);
   }],
 
   // The entrance, once the in half is done. Core hands it the transition,
@@ -154,6 +153,10 @@ const core = new Core({
   // While you work. Take it out of the production build.
   debug
 });
+
+// The header answers each press at the press, one made while a page is
+// still coming in included.
+core.addEventListener('NAVIGATE_TO', ({ detail }) => current(detail.location));
 
 // onEnter only runs on navigation: the first page is prepared by hand.
 firstPage();

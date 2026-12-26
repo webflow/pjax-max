@@ -27,8 +27,8 @@ Run each of these in the browser, on the real site, and note what you saw. Repor
 
 1. **Every transition you added, by clicking a real link.** After it: the page is [at rest](#the-page-at-rest), the URL and title are the new page's, and the console has no warnings.
 2. **Back, then forward.** Both complete. If back and forward have a direction (Slide), back comes from the other side, and so does a split headline, the last glyph of each line first, turned the same way.
-3. **A second click before the first has finished playing out.** The next navigation starts clean.
-4. **A page that isn't cached.** Reload, then click without hovering first. Nothing flashes while it loads.
+3. **A second click before the first has finished playing out**, on a link in the header. It isn't lost: the first page comes in, and then the second. The header marks each at its click, and the next navigation starts clean.
+4. **A page that isn't cached.** Reload, then click without hovering first. Nothing flashes while it loads. Then again on a slow connection, with a second click on a link in the header while the first page is still loading: it goes straight to the second.
 5. **Each kind of page, loaded directly.** Its entrance plays, and nothing shows before it.
 6. **From a scrolled position.** The new page starts at the top (or its `#anchor`), and back returns to where the old one was.
 7. **Reduced motion** (`prefers-reduced-motion: reduce`). Views swap at once, nothing is hidden, nothing animates.
@@ -42,7 +42,7 @@ Run each of these in the browser, on the real site, and note what you saw. Repor
 node node_modules/@webflow/pjax-max/skills/pjax-max/scripts/check.mjs http://localhost:5173/ --out .pjax-max-check
 ```
 
-It follows the links on that page (each named `data-transition` first), by real clicks, and reports PASS or FAIL with the evidence: whether each navigation happened in place and came to rest with one view, what was left inline, whether anything showed before its entrance, back and forward, a second click mid-navigation, an uncached page on a slow connection, a scrolled start, reduced motion, a narrow screen, and the console. With the diagnostics on it also lists which transition ran for each navigation. Write your own checks only for what it doesn't cover: things specific to the site, like a menu or a form that has to keep working.
+It follows the links on that page (each named `data-transition` first), by real clicks, and reports PASS or FAIL with the evidence: whether each navigation happened in place and came to rest with one view, what was left inline, whether anything showed before its entrance, back and forward, a second click mid-navigation and whether it was followed, an uncached page on a slow connection and a second click while it loads, a scrolled start, reduced motion, a narrow screen, and the console. With the diagnostics on it also lists which transition ran for each navigation. Write your own checks only for what it doesn't cover: things specific to the site, like a menu or a form that has to keep working.
 
 - It needs `playwright-core` (or `playwright`) in the project, and Chrome: `npm i -D playwright-core` uses the Chrome already installed. Don't add it to a project without asking; without it, do the list by hand with whatever browser tool you have. [`scripts/recorder.js`](../scripts/recorder.js) is the part that watches the page frame by frame, and can be evaluated in any page: `window.__pjaxMaxCheck.atRest()` is the snippet below, and `summary()` says what the frames since `reset()` showed.
 - **It can't see what a transition looks like.** `--out` saves a strip of frames for each link. Look at them: the cover's color, what is on screen at the cut, whether anything jumps. That part is yours.

@@ -36,6 +36,7 @@ These hold for every transition, recipe or not. Each one is a way a page ends up
 
 - **Every half has to finish.** A half ends when it calls `done()` or when the promise or tween it returns settles. One that does neither leaves the page blocked: pjax-max holds an invisible layer over the page for the length of a navigation, and it takes every click.
 - **An `in` that calls `done()` early is not `async` and returns nothing.** Otherwise the half ends when that promise settles instead. Use `doneAt()` from `layers.js`, and put `finishTail` in Core's `onLeave` so a tail still playing is finished before the next navigation touches the same elements.
+- **The page that comes in may not be the one the click was for.** Another press while it's still loading sends the navigation to its own page: `out` has played once and isn't played again, `next` is the page that comes, and `in` gets it on the same instance, with that press's `trigger` and `direction`. So `out` shows nothing of the next page before `await next`, what `onLeave` does is safe to do twice, and a transition that flies something from the link checks in `in` that `trigger` is still that link.
 - **`in` removes the old view.** pjax-max never does. Without `from.remove()` both pages stay in the document.
 - **Set the start state before anything is seen:** synchronously at the top of `in`, before any `await`.
 - **A page's color comes from its view's `data-router-data`,** not from its styles. `out` can read the next page's with `(await next).data`.

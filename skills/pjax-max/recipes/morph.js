@@ -196,7 +196,9 @@ function edgeFrame(frame, { color, width }) {
  * With nothing to start from (no data-morph-from, or its element isn't on
  * show) it's Mask. With nowhere to land (no [data-morph] on the next page,
  * or one that isn't laid out), the faded page is cut to the new one, as
- * Instant cuts, and its entrance plays.
+ * Instant cuts, and its entrance plays. So it is where another press came
+ * while the link's page was still loading, and that one's page comes in: its
+ * [data-morph] isn't what the link's element becomes.
  */
 export class Morph extends Mask {
   async out(context) {
@@ -206,6 +208,7 @@ export class Morph extends Mask {
     if (!source) return super.out(context);
 
     this.source = source;
+    this.link = trigger;
     pin(from, data.from);
 
     // A source outside the view (a preview that follows the pointer) may
@@ -231,11 +234,11 @@ export class Morph extends Mask {
   // Not async, and where it flies it returns nothing: done() is called
   // part-way, by doneAt(), and the timeline plays on past it.
   in(context) {
-    const { from, to, data, done } = context;
+    const { from, to, data, trigger, done } = context;
     const { source } = this;
     const { header } = layers();
     const root = document.documentElement;
-    const target = source ? to.querySelector('[data-morph]') : null;
+    const target = source && trigger === this.link ? to.querySelector('[data-morph]') : null;
     // An image flies in its frame, which clips it; type flies by itself.
     const image = target?.matches('img, svg, video') ?? false;
     const frame = image ? target.parentElement : null;

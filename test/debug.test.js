@@ -222,7 +222,7 @@ describe('navigations', () => {
     expect(location.pathname).toBe('/work');
   });
 
-  test('a redirect during a navigation is reported as ignored', async () => {
+  test('a press during a navigation is reported, with what it waits for and what it takes the place of', async () => {
     let release;
 
     class Slow extends Transition {
@@ -233,11 +233,71 @@ describe('navigations', () => {
     const first = core.redirect('/about');
 
     await tick();
-    await core.redirect('/work');
+    core.redirect('/work');
+    core.redirect('/');
     release();
     await first;
 
-    expect(said(info)).toContain('ignored the navigation to /work: the one to /about is still running');
+    expect(said(info)).toContain('/work is followed once the navigation to /about ends.');
+    expect(said(info)).toContain('/ is followed once the navigation to /about ends, in place of /work.');
+  });
+
+  test('a press that turns a navigation still loading is reported, and the line at its end is of the page that came', async () => {
+    serve({ ...PAGES, '/about': () => new Promise(() => {}) });
+
+    const core = run({ debug, transitions: { default: Transition } });
+
+    core.redirect('/about');
+    await tick(5);
+    await core.redirect('/work');
+
+    expect(said(info)).toContain('the navigation to /about turns to /work, which was pressed while /about was still loading.');
+    expect(said(info)).not.toContain('is followed once');
+    expect(said(info)).toMatch(/\/ → \/work in [\d.]+s\. out: "default", in: "default"\./);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('an out waiting for the page it turned to isn\'t called stalled, however long that takes', async () => {
+    let answer;
+
+    class Waits extends Transition {
+      async out({ next }) { await next; }
+    }
+
+    serve({ ...PAGES, '/about': () => new Promise(() => {}), '/work': () => new Promise(resolve => { answer = () => resolve(htmlResponse(PAGES['/work'])); }) });
+
+    const core = run({ debug: quick, transitions: { default: Waits } });
+
+    core.redirect('/about');
+    await tick(5);
+
+    const work = core.redirect('/work');
+
+    await tick(80);
+    expect(said(warn)).not.toContain('hasn\'t finished');
+
+    answer();
+    await work;
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('a click a navigation leaves out is reported: a link in the page being left', async () => {
+    let release;
+
+    class Slow extends Transition {
+      out() { return new Promise(resolve => { release = resolve; }); }
+    }
+
+    const core = run({ debug, transitions: { default: Slow } });
+    const first = core.redirect('/about');
+
+    await tick();
+    document.querySelector('[data-router-view]').insertAdjacentHTML('beforeend', '<a id="inside" href="/work">Work</a>');
+    document.querySelector('#inside').click();
+    release();
+    await first;
+
+    expect(said(info)).toContain('ignored a click on the link to /work: the navigation to /about is still running, and the link is in the page it leaves, or leads nowhere.');
   });
 });
 
@@ -449,13 +509,13 @@ describe('a page load the browser doesn\'t follow', () => {
     expect(sessionStorage.getItem(STORE)).toBeNull();
   });
 
-  test('a redirect while the browser has the page is reported as ignored, with what it is waiting for', async () => {
+  test('a redirect while the browser has the page is reported as given to the browser, with what it takes the place of', async () => {
     const core = run({ debug });
 
     await core.redirect('/about');
     await core.redirect('/work');
 
-    expect(said(info)).toContain('ignored the navigation to /work: the browser is still loading /about, which the last navigation fell back to.');
+    expect(said(info)).toContain('the browser loads /work in place of /about, which the last navigation fell back to.');
     expect(location.pathname).toBe('/about');
   });
 

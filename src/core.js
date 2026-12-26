@@ -1,6 +1,6 @@
 import Renderer from './renderer';
 import Transition, { play } from './transition';
-import { findLink } from './links';
+import { findLink, passThrough } from './links';
 import { loadRenderer, parsePage } from './page';
 import { resolveForView, resolveOverride } from './resolve';
 import { runScripts } from './scripts';
@@ -104,7 +104,12 @@ const createAnnouncer = () => {
  *   They say in the console what would otherwise fail silently.
  *
  * Events, with their payload in `event.detail`:
- * - `NAVIGATE_OUT` `{ from, trigger, location }`, as a navigation starts.
+ * - `NAVIGATE_TO` `{ trigger, location }`, at each press: a link clicked,
+ *   back or forward, or a `redirect()`, whether its navigation starts there
+ *   and then or waits for one that is running. What isn't part of a
+ *   transition, a menu's mark on the current page say, follows this one.
+ * - `NAVIGATE_OUT` `{ from, trigger, location }`, as a navigation starts,
+ *   and again if a press sends it to another page (below).
  * - `NAVIGATE_IN` `{ to, trigger, location }`, once the new view is in the
  *   document and `document.title` is its page's, before the in half.
  * - `NAVIGATE_END` `{ from, to, trigger, location }`, after the in half.
@@ -113,7 +118,12 @@ const createAnnouncer = () => {
  * `'popstate'` or `'script'`.
  *
  * During a navigation a `[data-pjax-mask]` layer takes pointer, wheel and
- * touch input, and back and forward presses wait their turn.
+ * touch input. A press made meanwhile isn't lost: a link clicked outside the
+ * views (the header's, a menu's, under the layer too), a `redirect()`, back
+ * or forward. While the page the navigation goes to is still loading, it
+ * goes to the new one instead, through the transition under way. Once that
+ * page is in hand it comes in, and the last press is followed as the
+ * navigation ends. A link in the page being left isn't followed.
  *
  * As each new view goes in, before `NAVIGATE_IN`, a live region
  * (`[data-pjax-announcer]`) reads its page's title to screen readers. Once
@@ -127,7 +137,8 @@ const createAnnouncer = () => {
  * instead. If the browser hasn't replaced the page a second later (a 204, a
  * download, a cancelled leave prompt), the navigation is undone: the page
  * that was left comes back in, through the `in` of the transition instance
- * whose `out` ran. After `destroy()` a navigation that fails stops silently.
+ * whose `out` ran. A link pressed since is the page the browser is given
+ * instead. After `destroy()` a navigation that fails stops silently.
  *
  * The methods and `transitioning` are the instance's own: everything else
  * lives in the constructor's scope.
@@ -194,7 +205,10 @@ export default class Core extends EventTarget {
     let current = null;
     let ready = Promise.resolve();
     let running = false;
-    let pendingPop = false;
+    // The last press made during a navigation, followed as it ends.
+    let waiting = null;
+    // While the page a navigation waits for is still to come: has it look at that press now.
+    let turn = null;
     let cause = null;
     let index = 0;
     let scrollWatch = null;
@@ -248,16 +262,22 @@ export default class Core extends EventTarget {
       if (anchor) history.replaceState(history.state, '', location.href + anchor);
     };
 
+    // Whether a URL is the page the router is at, or is going to.
+    const here = ({ href }) => withoutHash(href) === withoutHash(this.location.href);
+
+    // The index of the entry the browser is on, if it's one of the router's.
+    const at = () => history.state?.[STATE_KEY]?.index;
+
     // Whether the browser is still on the entry this navigation is at.
-    const own = () => history.state?.[STATE_KEY]?.index === index;
+    const own = () => at() === index;
 
     // The entry this navigation is at keeps the slug of the view now in, and
     // drops the #anchor from its address while that address is this navigation's.
     const settle = ({ href }, view) => {
-      const at = cleanAnchors && location.href === href ? href.indexOf('#') : -1;
+      const hash = cleanAnchors && location.href === href ? href.indexOf('#') : -1;
 
-      if (own() && (at >= 0 || history.state[STATE_KEY].view !== view)) {
-        history.replaceState(stateFor(index, history.state, at < 0 ? null : href.slice(at), view, history.state[STATE_KEY].state), '', at < 0 ? location.href : href.slice(0, at));
+      if (own() && (hash >= 0 || history.state[STATE_KEY].view !== view)) {
+        history.replaceState(stateFor(index, history.state, hash < 0 ? null : href.slice(hash), view, history.state[STATE_KEY].state), '', hash < 0 ? location.href : href.slice(0, hash));
       }
     };
 
@@ -427,30 +447,84 @@ export default class Core extends EventTarget {
       this.location = toLocation(location.href);
     };
 
-    const navigate = async (where, { trigger, contextual, direction = null, undo }) => {
+    const keep = (where, trigger, run, resolve) => {
+      if (!turn) hooks?.keep(where, waiting?.where);
+      waiting?.resolve?.();
+      waiting = { where, run, resolve };
+      emit('NAVIGATE_TO', { trigger, location: where });
+      turn?.();
+    };
+
+    const letGo = () => {
+      const press = waiting;
+
+      waiting = null;
+
+      return press;
+    };
+
+    const follow = left => {
+      if (!waiting || transitioning()) return;
+
+      const { run, resolve } = letGo();
+
+      run(left)?.then(resolve);
+    };
+
+    // `left` is the record of an out half that has already played: the navigation goes on from it, to
+    // the page that was left (`undo`) or to the one a press turned it to.
+    const navigate = async (where, { trigger, contextual, direction = null, undo, told, left = null }) => {
+      const turned = Boolean(left) && !undo;
+
       running = true;
       cause = trigger;
 
-      let left = null;
+      if (!told) emit('NAVIGATE_TO', { trigger, location: where });
 
       try {
         await ready;
 
+        // Another press before this one could set off takes its place.
+        if (!left && waiting?.where) {
+          running = false;
+          follow();
+          return;
+        }
+
         const from = current;
 
-        left = undo ?? { location: this.location, scroll: { x: window.scrollX, y: window.scrollY } };
+        left ??= { location: this.location, scroll: { x: window.scrollX, y: window.scrollY } };
 
         if (undo) {
-          if (location.href === undo.failed) history.replaceState(stateFor(index, history.state), '', where.href);
+          if (location.href === left.failed) history.replaceState(stateFor(index, history.state), '', where.href);
+        } else if (!direction && left.pushed === index && own()) {
+          // The entry it pushed is for a page nobody has seen.
+          history.replaceState(stateFor(index), '', where.href);
         } else if (!direction) {
-          rememberScroll();
+          if (!turned) rememberScroll();
           putBack(dropped());
-          index += 1;
+          // After a back press the browser is on another entry than the page on screen.
+          index = (at() ?? index) + 1;
           history.pushState(stateFor(index), '', where.href);
+          left.pushed = index;
         }
 
         this.location = where;
         mask.style.pointerEvents = 'auto';
+
+        let inHand = false;
+
+        // Until its page is in hand, a press takes this navigation's place, and goes on from its out half.
+        const superseded = () => {
+          if (undo || inHand || !waiting?.where || here(waiting.where)) return false;
+
+          left.loading = turn = null;
+          controller?.abort();
+          running = false;
+          follow(left);
+
+          return true;
+        };
 
         const outDetail = { from: { page: from.properties.page, view: from.view, data: from.properties.data }, trigger, location: where };
 
@@ -458,33 +532,57 @@ export default class Core extends EventTarget {
 
         emit('NAVIGATE_OUT', outDetail);
 
+        if (superseded()) return;
+
         let chosen;
 
-        const override = resolveOverride(transitions, {
-          contextual,
-          choose: !undo && choose && (() => (chosen = choose({
-            from: { slug: from.properties.slug, location: left.location },
-            to: { slug: direction && own() ? history.state[STATE_KEY].view ?? null : null, location: where },
-            direction,
-            trigger
-          }))),
-          pathname: where.pathname,
-          direction
-        });
-        const outgoing = override ?? resolveForView(transitions, from.properties.slug) ?? SWAP;
-        const outTransition = left.transition ??= new outgoing.Transition(wrap, outgoing.name);
+        if (!left.transition) {
+          const override = resolveOverride(transitions, {
+            contextual,
+            choose: !undo && choose && (() => (chosen = choose({
+              from: { slug: from.properties.slug, location: left.location },
+              to: { slug: direction && own() ? history.state[STATE_KEY].view ?? null : null, location: where },
+              direction,
+              trigger
+            }))),
+            pathname: where.pathname,
+            direction
+          });
+          const outgoing = override ?? resolveForView(transitions, from.properties.slug) ?? SWAP;
 
-        const loading = load(where.href);
+          Object.assign(left, { override, outgoing, transition: new outgoing.Transition(wrap, outgoing.name) });
+        }
+
+        const { override, outgoing, transition: outTransition } = left;
+        const loading = load(where.href).then(async page => [page, await renderer(page.slug)]);
         const next = left.next ??= new Promise(resolve => { left.land = resolve; });
 
-        loading.then(left.land, () => {});
+        left.loading = loading;
+        loading.then(([page]) => {
+          if (left.loading !== loading) return;
 
-        hooks?.start({ location: where, contextual, chosen, load: loading, undone: undo?.failed });
+          inHand = true;
+          turn = null;
+          left.land(page);
+        }, () => {});
 
-        const [page] = await Promise.all([
+        hooks?.start({ location: where, contextual, chosen, load: loading, undone: undo && left.failed, turned: Boolean(turned && left.leaving) });
+
+        const both = Promise.all([
           loading,
           left.leaving ??= leave(from, outTransition, trigger, direction, next)
         ]);
+        let arrival;
+
+        both.catch(() => {});
+
+        while (!arrival) {
+          if (superseded()) return;
+
+          arrival = await Promise.race([both, new Promise(resolve => { if (!inHand) turn = resolve; })]);
+        }
+
+        const [[page, Incoming]] = arrival;
 
         held.add(page);
         fresh.delete(page);
@@ -496,7 +594,6 @@ export default class Core extends EventTarget {
           if (own()) history.replaceState(history.state, '', where.href);
         }
 
-        const Incoming = await renderer(page.slug);
         const to = new Incoming(page, wrap);
 
         left.added?.remove();
@@ -511,7 +608,7 @@ export default class Core extends EventTarget {
         announcer.textContent = document.title;
 
         this.namespace = page.slug;
-        scrollAfterSwap(to.view, from.view, where, undo ? undo.scroll : direction ? positions.get(index) : null);
+        scrollAfterSwap(to.view, from.view, where, undo ? left.scroll : direction ? positions.get(index) : null);
         settle(where, page.slug);
 
         const inDetail = { to: { page: page.page, view: to.view, data: page.data }, trigger, location: where };
@@ -538,6 +635,7 @@ export default class Core extends EventTarget {
         held.add(page);
         trim();
         running = false;
+        cause = null;
         mask.style.pointerEvents = 'none';
         prefetchCritical();
 
@@ -548,13 +646,20 @@ export default class Core extends EventTarget {
           location: where
         });
       } catch (error) {
+        running = false;
+        cause = turn = null;
+
         if (signal.aborted) return;
 
-        hooks?.fail(error, where, Boolean(undo));
+        hooks?.fail(error, where, Boolean(undo), waiting?.where);
 
         if (error !== HARD) console.error(error);
 
-        const { href } = where;
+        // The browser loads the last page asked for.
+        const { href } = waiting?.where ?? where;
+
+        // A back press is still to be followed if the browser stays: its entry is where history is.
+        if (waiting?.resolve) letGo().resolve();
 
         if (href.includes('#') && withoutHash(href) === withoutHash(location.href)) {
           putBack(dropped());
@@ -566,34 +671,37 @@ export default class Core extends EventTarget {
         if (undo) {
           mask.style.pointerEvents = 'none';
         } else if (left) {
-          left.failed = href;
+          left.failed = where.href;
           undoing = setTimeout(() => {
             undoing = null;
-            navigate(left.location, { trigger, direction, undo: left });
+            navigate(left.location, { trigger, direction, undo: true, left, told: Boolean(waiting?.where) });
           }, GRACE);
         }
 
         return;
-      } finally {
-        running = false;
-        cause = null;
       }
 
-      if (pendingPop) {
-        pendingPop = false;
-        onPopState();
-      }
+      follow();
     };
 
-    const onPopState = () => {
-      if (transitioning()) {
-        pendingPop = true;
-        return;
+    const go = (to, options) => {
+      if (options.left || !here(to)) return navigate(to, options);
+
+      // The page is on screen, but a back press made before this one took the browser off its entry.
+      if (options.told && !own()) {
+        index = (at() ?? index) + 1;
+        history.pushState(stateFor(index, null, null, this.namespace), '', withoutHash(to.href));
       }
 
+      if (to.anchor) location.assign(to.href);
+
+      return Promise.resolve();
+    };
+
+    const traverse = (told, left) => {
       const anchor = dropped();
       const where = toLocation(location.href + anchor);
-      const sameDocument = withoutHash(where.href) === withoutHash(this.location.href);
+      const sameDocument = !left && here(where);
 
       if (!history.state?.[STATE_KEY] && sameDocument) {
         stampFragment();
@@ -601,11 +709,12 @@ export default class Core extends EventTarget {
         return;
       }
 
-      const at = history.state?.[STATE_KEY]?.index ?? 0;
-      const direction = at < index ? 'back' : 'forward';
+      const entry = at() ?? 0;
+      const direction = entry < index ? 'back' : 'forward';
 
-      rememberScroll();
-      index = at;
+      // The page on screen was left at another entry than the one a turned navigation is at.
+      if (!left) rememberScroll();
+      index = entry;
 
       if (sameDocument) {
         this.location = where;
@@ -614,10 +723,28 @@ export default class Core extends EventTarget {
       }
 
       putBack(anchor);
-      navigate(where, { trigger: 'popstate', direction });
+      navigate(where, { trigger: 'popstate', direction, told, left });
+    };
+
+    const onPopState = () => {
+      if (!transitioning()) {
+        traverse();
+        return;
+      }
+
+      const where = toLocation(location.href + dropped());
+
+      // An #anchor set on the page coming in is no press, only an entry to stamp.
+      if (at() === undefined && here(where)) waiting ??= { run: () => traverse() };
+      else keep(where, 'popstate', left => traverse(true, left));
     };
 
     const onClick = event => {
+      if (event.target === mask) {
+        passThrough(event, mask);
+        return;
+      }
+
       const link = findLink(event);
 
       if (!link) return;
@@ -632,9 +759,19 @@ export default class Core extends EventTarget {
 
       if (url.origin !== location.origin) return;
 
-      if (url.hash && withoutHash(url.href) === withoutHash(location.href)) return;
+      const busy = transitioning();
+      const inPage = withoutHash(url.href) === withoutHash(location.href);
+
+      if (inPage && url.hash && !busy) return;
 
       event.preventDefault();
+
+      // A link of the page being left, or a bare #.
+      if (busy && ((inPage && url.href.endsWith('#')) || event.composedPath().includes(current?.view))) {
+        hooks?.skip(toLocation(url.href));
+        return;
+      }
+
       this.redirect(url.href, link.dataset.transition, link);
     };
 
@@ -683,9 +820,12 @@ export default class Core extends EventTarget {
      * Navigate to a URL. Relative URLs resolve against the current page;
      * other origins load normally. `contextual` names a transition for both
      * halves, as a link's `data-transition` does. `trigger` is handed to
-     * transitions and events. Resolves when the navigation ends, or at once
-     * if one is already running or the URL is the current page (one that
-     * differs only by its `#anchor` is left to the browser).
+     * transitions and events. A navigation that is running goes to this page
+     * instead if its own is still loading. Otherwise this one waits for its
+     * end, its page fetched meanwhile, and a later press or `redirect()`
+     * takes its place. Resolves when its own navigation ends,
+     * or at once if the URL is the current page (one that differs only by
+     * its `#anchor` is left to the browser) or as another takes its place.
      */
     this.redirect = (href, contextual, trigger = 'script') => {
       const to = toLocation(href);
@@ -695,17 +835,26 @@ export default class Core extends EventTarget {
         return Promise.resolve();
       }
 
-      if (transitioning()) {
-        hooks?.skip(to);
+      // The browser is loading a page in full: this one takes its place there.
+      if (undoing !== null) {
+        hooks?.keep(to, null, true);
+        emit('NAVIGATE_TO', { trigger, location: to });
+        location.assign(to.href);
         return Promise.resolve();
       }
 
-      if (withoutHash(to.href) === withoutHash(this.location.href)) {
-        if (to.anchor) location.assign(to.href);
-        return Promise.resolve();
+      if (running) {
+        if (!turn && !here(to)) prefetch(to.href, true);
+
+        return new Promise(resolve => {
+          keep(to, trigger, left => go(to, { trigger, contextual, told: true, left }), resolve);
+        });
       }
 
-      return navigate(to, { trigger, contextual });
+      // From a NAVIGATE_END listener, with a press still to be followed: this one is later.
+      letGo()?.resolve?.();
+
+      return go(to, { trigger, contextual });
     };
 
     /**
@@ -761,6 +910,7 @@ export default class Core extends EventTarget {
       announcer?.remove();
       clearTimeout(undoing);
       undoing = null;
+      letGo()?.resolve?.();
 
       if (manualScrollRestoration) history.scrollRestoration = 'auto';
 

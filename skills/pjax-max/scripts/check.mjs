@@ -173,7 +173,7 @@ const findLinks = page =>
 
       const key = `${path}|${transition}`;
 
-      if (!found.has(key)) found.set(key, { path, transition, hash: url.hash, text: (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32) });
+      if (!found.has(key)) found.set(key, { path, transition, hash: url.hash, outside: !a.closest('[data-router-view]'), text: (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32) });
     }
 
     return [...found.values()];
@@ -293,6 +293,8 @@ async function part(name, run) {
 
 let startPath = start.pathname + start.search;
 let links = [];
+// A link outside the views, a header's, to another page than the first link's: one that counts mid-navigation.
+let aside;
 let routed = false;
 const direct = new Map();
 
@@ -301,10 +303,13 @@ await part('The page has a [data-router-wrapper] whose direct child is one [data
   routed = await inPage(page, () => Boolean(document.querySelector('[data-router-wrapper] > [data-router-view]')));
 
   startPath = pathOf(page.url());
-  links = (await findLinks(page))
+
+  const found = (await findLinks(page))
     // One of each named transition first, then the rest in page order.
-    .sort((a, b) => Number(Boolean(b.transition)) - Number(Boolean(a.transition)))
-    .slice(0, LINKS);
+    .sort((a, b) => Number(Boolean(b.transition)) - Number(Boolean(a.transition)));
+
+  links = found.slice(0, LINKS);
+  aside = found.find(link => link.outside && link.path !== links[0].path);
   await close();
 
   check('The page has a [data-router-wrapper] whose direct child is one [data-router-view]', routed, routed ? 'found' : 'not found: see "Markup the router can\'t use" in verify.md');
@@ -422,9 +427,11 @@ if (!routed) {
     trips.every(trip => trip.seen && trip.seen.widest <= 0),
     each(trips, or(trip => (trip.seen?.widest > 0 ? `${trip.seen.widest}px too wide at its widest` : 'never wider'))));
 
-  await part('A second click while a navigation is running leaves the page working, and the next navigation runs clean', async () => {
+  await part('A second click while a navigation is running is followed after it, and the next navigation runs clean', async () => {
     const { page, close } = await open(start.href);
-    const [first, second = first] = links;
+    // pjax-max keeps a link outside the views, a header's, and leaves out one in the page being left.
+    const [first] = links;
+    const second = aside ?? links[1] ?? first;
     const hurried = await go(page, async () => {
       await click(page, first);
       await sleep(60);
@@ -437,9 +444,9 @@ if (!routed) {
     hurried.name = 'the hurried one';
     next.name = 'the next';
 
-    check('A second click while a navigation is running leaves the page working, and the next navigation runs clean',
-      [hurried, next].every(move => rested(move) && clean(move)),
-      each([hurried, next], move => `at ${move.path}, ${restSays(move)}, ${leftSays(move)}`));
+    check('A second click while a navigation is running is followed after it, and the next navigation runs clean',
+      [hurried, next].every(move => rested(move) && clean(move)) && (!second.outside || hurried.path === second.path),
+      `${label(first)}, then ${label(second)} 60ms on${second.outside ? '' : ', which is in the page being left, and so left out'}. ${each([hurried, next], move => `at ${move.path}, ${restSays(move)}, ${leftSays(move)}`)}`);
     await close();
   });
 
@@ -459,6 +466,33 @@ if (!routed) {
     check('A page that isn\'t cached, on a slow connection, still arrives in place and clean',
       slow.stayed && rested(slow) && clean(slow),
       each([slow], move => `${move.stayed ? 'in place' : 'a page load'}, ${restSays(move)}, ${leftSays(move)}`));
+    await close();
+  });
+
+  await part('A click while another page is still loading goes straight to its own page', async () => {
+    const [first] = links;
+    const second = aside;
+
+    if (!second) {
+      skip('A click while another page is still loading goes straight to its own page', 'no second link outside the views, as a header\'s is, to click meanwhile');
+      return;
+    }
+
+    const { context, page, close } = await open(start.href);
+
+    // Never answered: only a navigation that lets go of it can end.
+    await context.route(url => pathOf(url.href) === first.path, () => {});
+
+    const turned = await go(page, async () => {
+      await press(page, first);
+      await sleep(300);
+      await press(page, second);
+    });
+
+    turned.name = `${label(first)}, still loading, then ${label(second)}`;
+    check('A click while another page is still loading goes straight to its own page',
+      turned.stayed && rested(turned) && clean(turned) && turned.path === second.path,
+      each([turned], move => `${move.stayed ? 'in place' : 'a page load'}, at ${move.path}, ${restSays(move)}, ${leftSays(move)}`));
     await close();
   });
 

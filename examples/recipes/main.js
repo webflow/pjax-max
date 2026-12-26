@@ -51,10 +51,9 @@ const core = new Core({
   // starts is finished.
   onLeave: [follow, finishTail],
 
-  onEnter: [({ to, location }) => {
+  onEnter: [({ to }) => {
     paint(to.data);
     prepare(to.view);
-    current(location);
   }],
 
   // The entrance, once the in half is done. Core hands it the transition,
@@ -67,6 +66,10 @@ const core = new Core({
 
   debug
 });
+
+// The header answers each press at the press, one made while a page is
+// still coming in included.
+core.addEventListener('NAVIGATE_TO', ({ detail }) => current(detail.location));
 
 firstPage();
 

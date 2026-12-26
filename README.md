@@ -1,6 +1,6 @@
 # pjax-max
 
-A lightweight (~5.5KB gzipped), zero-dependency PJAX library for page transitions. Navigate between pages without full reloads, with full control over transition animations.
+A lightweight (~6.3KB gzipped), zero-dependency PJAX library for page transitions. Navigate between pages without full reloads, with full control over transition animations.
 
 Built on top of the browser's native History API, Fetch API, and EventTarget.
 
@@ -161,7 +161,7 @@ Everything else on the instance is private.
 
 | Method | Description |
 |---|---|
-| `core.redirect(url, contextual?, trigger?)` | Navigate programmatically. Relative URLs resolve against the current page. Returns a Promise that resolves when the navigation ends |
+| `core.redirect(url, contextual?, trigger?)` | Navigate programmatically. Relative URLs resolve against the current page. Returns a Promise that resolves when the navigation ends. While another navigation is running it waits its turn, [as a link does](#presses-during-a-navigation) |
 | `core.prefetch(links, { intent }?)` | Prefetch URLs or link elements into the cache. `intent` counts them as hover prefetches |
 | `core.precache(url, html)` | Seed the cache with HTML you already have, without fetching |
 | `core.setState(values)` | Merge values into the history entry's state, which the browser keeps with the entry. Returns `false`, keeping nothing, if the browser has moved to another entry. See [Entry State](#entry-state) |
@@ -174,6 +174,10 @@ Links don't need attaching. One delegated listener on the document handles every
 Listen to navigation lifecycle events using the native `addEventListener` API:
 
 ```js
+core.addEventListener('NAVIGATE_TO', (e) => {
+  const { trigger, location } = e.detail;
+});
+
 core.addEventListener('NAVIGATE_OUT', (e) => {
   const { from, trigger, location } = e.detail;
 });
@@ -188,6 +192,10 @@ core.addEventListener('NAVIGATE_END', (e) => {
 ```
 
 `from` and `to` are `{ page, view, data }`: `page` is the parsed `Document` of that page, `view` is the live `[data-router-view]` element (the outgoing one may already be detached by the time `NAVIGATE_END` fires), and `data` is the view's [data](#view-data). `trigger` is the clicked link, `'popstate'` for back/forward, or `'script'` for `redirect()`.
+
+`NAVIGATE_OUT` comes as a navigation starts, and again, with the new `location`, if another press sends it to a different page while the first is still loading.
+
+`NAVIGATE_TO` comes at each press, a link clicked, back or forward, or a `redirect()`, before anything of its navigation, and during another one too. It's what a menu's mark on the current page follows: see [Presses During a Navigation](#presses-during-a-navigation).
 
 By `NAVIGATE_IN`, `document.title` is the incoming page's, so a page view sent from it, or from `onEnter`, reports the page the visitor is going to.
 
@@ -341,12 +349,18 @@ Each half gets:
 | `from` | The outgoing view element, live in the document |
 | `to` | The incoming view element, live in the document — `in` only |
 | `data` | `{ from, to }`, each view's [data](#view-data). `to` is only known in `in` |
-| `next` | `out` only: a Promise for the incoming page, `{ url, slug, view, data, page }`, parsed but not yet in the document. It resolves as soon as the page is in hand — at once from the cache or a finished prefetch. If the page can't be loaded it stays pending while the browser loads it instead, and resolves with the page that was left if that one [comes back](#when-the-browser-doesnt-load-the-page-either) |
-| `trigger` | The clicked link, `'popstate'`, or `'script'` |
+| `next` | `out` only: a Promise for the incoming page, `{ url, slug, view, data, page }`, parsed but not yet in the document. It resolves as soon as the page is in hand, its [Renderer](#renderers)'s code with it — at once from the cache or a finished prefetch — and the page it names is the one that comes in: see [below](#a-page-that-changes-while-its-loading). If the page can't be loaded it stays pending while the browser loads it instead, and resolves with the page that was left if that one [comes back](#when-the-browser-doesnt-load-the-page-either) |
+| `trigger` | The clicked link, `'popstate'`, or `'script'`. In `in`, of the page that comes in |
 | `direction` | `'back'` or `'forward'` when the visitor went back or forward, `null` for a link or `redirect()`. It doesn't depend on which key picked the transition; `this.name` is that key |
 | `done` | Call to finish the half, instead of returning a Promise |
 
 A half you leave out finishes immediately, and the default `in` removes the outgoing view — so a bare `Transition` is an instant swap. A half that neither calls `done()` nor returns a Promise never finishes, and the navigation waits on it.
+
+#### A page that changes while it's loading
+
+A press made while the next page is still loading [sends the navigation to another one](#presses-during-a-navigation). `out` isn't played again. `next` resolves with the page that does come, never with one that won't, and `in` brings it in on the same instance, with the new press's `trigger` and `direction`. A `data-transition` on the new link doesn't apply, as only the transition that played `out` knows what it has done to the page.
+
+`onLeave` and `NAVIGATE_OUT` run again, with the new `location`, so what they do has to be safe to repeat; the Renderer's `onLeave` doesn't. And a transition that ties its two ends together, an image flying out of the link's card, checks in `in` that `trigger` is still the link it started from: the guide's [Morph](skills/pjax-max/recipes/morph.js) does.
 
 A fresh transition instance is created for every navigation. When one transition drives both halves — a contextual, `choose`, pathname or popstate match, or the same view-level transition on both sides — `out` and `in` run on the same instance, so `out` can hand state to `in` through `this`:
 
@@ -660,11 +674,38 @@ Defaults to `false`.
 
 During transitions, user interactions like scrolling, clicking, or swiping can cause visual glitches. pjax-max automatically creates an invisible full-screen overlay that blocks these gestures while a transition is in progress.
 
-The mask is a `[data-pjax-mask]` element appended to the `<body>` on initialization with `pointer-events: none`. When a navigation starts it switches to `pointer-events: auto`, swallowing clicks and preventing `wheel` and `touchmove`. When the transition completes it switches back to `none`. After a [fallback to a normal page load](#falling-back-to-a-normal-page-load) it stays on, since the page is about to be replaced.
-
-Back/forward presses made while a transition is running are queued and played once it finishes, rather than interrupting it.
+The mask is a `[data-pjax-mask]` element appended to the `<body>` on initialization with `pointer-events: none`. When a navigation starts it switches to `pointer-events: auto`, swallowing clicks (all but [one on a link outside the views](#presses-during-a-navigation)) and preventing `wheel` and `touchmove`. When the transition completes it switches back to `none`. After a [fallback to a normal page load](#falling-back-to-a-normal-page-load) it stays on, since the page is about to be replaced.
 
 No setup required — this is fully automatic.
+
+### Presses During a Navigation
+
+A transition can take its time: a press made while it plays isn't lost.
+
+- **While the page it's going to is still loading, the navigation goes to the new one instead.** Nothing of the first page has been seen, so nothing waits for it: its request is dropped, the new page takes its place in the history, and comes in through the transition already under way. A visitor on a slow connection who changes their mind waits for one page, not two.
+- **Once the page is in hand, it comes in**, its transition uninterrupted, and the press is followed the moment that ends. Only the last one is, so a visitor who clicks four links of your menu in a row sees the first one's page, and then goes straight to the fourth's.
+
+Which presses count, and what becomes of them:
+
+- **A link outside the views counts**: the header's, a menu's. Under the mask, it's given the click the mask took, so it makes no difference whether your header is over the mask or under it, and the link's own click handlers run as they always do.
+- **A link in a view doesn't**, as the mask is over it: the page being left is on its way out, and the one coming in is the visitor's once its transition calls `done()`. To follow one sooner, call `core.redirect(link.href, link.dataset.transition, link)`.
+- **`redirect()` and back and forward count too**, in the order they come. A link clicked after a back press goes on from the page the visitor went back to; a back press after a link goes back.
+- **The link of the page already coming in** lets go of whichever was clicked before it.
+- **The page is fetched at the press**, so it's usually in hand by its turn.
+- **The pages between leave no trace**: they aren't shown, and they aren't in the history.
+
+What isn't part of a transition needn't wait for one. `NAVIGATE_TO` fires at every press, in the click itself, with where it leads:
+
+```js
+core.addEventListener('NAVIGATE_TO', ({ detail: { location } }) => {
+  for (const link of document.querySelectorAll('.site-header a')) {
+    if (link.pathname === location.pathname) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+});
+```
+
+The header marks each link as it's clicked, whatever is still playing. From `onEnter`, the mark would wait for the page, and a click made meanwhile would show nothing. `core.location` stays the running navigation's until the press has its turn. If a navigation is [undone](#when-the-browser-doesnt-load-the-page-either), the event comes once more, with the page that was left.
 
 ## Accessibility
 
@@ -855,6 +896,8 @@ When a navigation can't be done in place, pjax-max hands the URL to the browser 
 
 A transition error is anything a half throws, or a rejection of the Promise it returns. That includes `element.animate().finished`, which rejects when its animation is cancelled: cancel an animation that a half returned and the navigation ends in a page load.
 
+If another link has been pressed since, it's that one's page the browser loads.
+
 The URL is loaded with `location.assign()`. When it has a `#fragment` and the address bar already shows that page, as it does once a navigation is under way, the browser would only jump within the current page, so pjax-max calls `location.reload()` instead. With the browser's own scroll restoration, a reload keeps the scroll position rather than scrolling to the fragment.
 
 After `core.destroy()` nothing falls back: a navigation that was still running stops where it is if it fails, with no page load and nothing logged.
@@ -871,10 +914,10 @@ The browser can start that load and stay where it is: the URL answers `204 No Co
 
 - The address bar returns to its URL.
 - A fresh copy of its view comes in through the `in` half of the transition instance whose `out` played, once that `out` has finished. Whatever `out` covered, pinned or hid is put right by the transition that did it, and an `out` that is waiting on `next` gets this page.
-- It runs as a navigation, with the page that came back as its `location` and the original `trigger`: `onLeave`, `NAVIGATE_OUT`, `NAVIGATE_IN`, `onEnter`, the incoming Renderer's hooks, `pageEntrance` and `NAVIGATE_END` all fire. The view and Renderer that were left are not left a second time.
+- It runs as a navigation, with the page that came back as its `location` and the original `trigger`: `NAVIGATE_TO`, `onLeave`, `NAVIGATE_OUT`, `NAVIGATE_IN`, `onEnter`, the incoming Renderer's hooks, `pageEntrance` and `NAVIGATE_END` all fire. The view and Renderer that were left are not left a second time.
 - With `manualScrollRestoration`, the page is scrolled to where it was.
 
-Until then the navigation is still running: `core.transitioning` is `true`, the mask is on, `redirect()` does nothing, and back and forward presses wait their turn.
+Until then the navigation is still running: `core.transitioning` is `true` and the mask is on. A link pressed meanwhile is given to the browser, in place of the page it was loading, and back and forward presses wait their turn.
 
 Three things follow from how it works:
 
@@ -904,7 +947,7 @@ While you build, the diagnostics say in the console what would otherwise go wron
 - a previous view that was never removed
 - a second `Core` on the page
 
-One `info` line per navigation names the transitions that ran:
+An `info` line says when a press waits for a navigation, or is left out of one, and one per navigation names the transitions that ran:
 
 ```
 pjax-max: /work → /about in 0.2s. out: "slide", in: "slide".
@@ -912,7 +955,7 @@ pjax-max: /work → /about in 0.2s. out: "slide", in: "slide".
 
 Every warning ends with the section of the guide that covers it (`skills/pjax-max/references/verify.md`), so it can be pasted to an agent as it stands.
 
-`createDebug({ stall: 5000 })` makes the diagnostics with a different patience, in milliseconds. `debug` is not a boolean: `debug: true` only logs a reminder to import the module. The module is separate (about 3.9KB gzipped) and loaded only if you import it, so leave it out of production builds. With the `<script>` build, load `dist/debug.global.js` and pass `PjaxMaxDebug.debug`.
+`createDebug({ stall: 5000 })` makes the diagnostics with a different patience, in milliseconds. `debug` is not a boolean: `debug: true` only logs a reminder to import the module. The module is separate (about 4KB gzipped) and loaded only if you import it, so leave it out of production builds. With the `<script>` build, load `dist/debug.global.js` and pass `PjaxMaxDebug.debug`.
 
 ### Checking a site
 
@@ -960,6 +1003,7 @@ pjax-max shares its markup and class names with Highway.js, so code written for 
 - A half finishes by `done()` or by returning a Promise or a GSAP tween.
 - Events are `core.addEventListener('NAVIGATE_END', e => e.detail)`. There is no `on()`.
 - Links need no `attach()`: one delegated listener handles links added at any time.
+- A link clicked during a transition isn't dropped: [the last one is followed](#presses-during-a-navigation) as it ends.
 - Views don't carry `data-transition-in` / `data-transition-out`. A transition that styles by them sets its own attribute or class in `out` and `in`.
 
 From Barba: the container is the view, `leave` and `enter` are `out` and `in`, `once` is `pageEntrance`, a rule's `from` and `to` are [`choose`](#choosing-by-both-pages), and nothing removes the old view for you: `in` calls `from.remove()`.
