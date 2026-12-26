@@ -13,6 +13,7 @@ The markup is the same (`data-router-wrapper`, `data-router-view`, `data-transit
 | A half finishes only by calling `done()` | By `done()` or by returning a promise or a GSAP tween. Return the tween and skip `done`. |
 | `H.on('NAVIGATE_END', ({ to, from, trigger, location }) => …)` | `core.addEventListener('NAVIGATE_END', e => e.detail)`. `Core` is an `EventTarget`; there is no `on()`. |
 | `attach(links)` after adding links to the page, `detach(links)` to opt them out | Not needed, and neither exists. One delegated listener handles links added at any time. To opt a link out, give it or an ancestor `data-router-disabled`, at any time. |
+| A click while a navigation is running is dropped | If the page is still loading, the navigation goes to the new one instead. Otherwise the last one is followed as the navigation ends. `NAVIGATE_TO` says where each leads, at the click: move the header's current-page mark from it. |
 | Hard reload on a failed fetch | Also for a non-HTML response and a page without a view. |
 | No knowledge of the next page in `out` | `next`, a promise for the parsed incoming page, and `data` from each view's `data-router-data`. |
 | No back/forward direction | `_popstate: { back, forward }`, and each half gets `direction`: `'back'`, `'forward'`, or null for a link, whatever key picked the transition. |
@@ -38,6 +39,7 @@ New here, with nothing to port from: `pageEntrance`, `onEnter` / `onLeave` array
 | `views: [{ namespace, beforeEnter, afterLeave }]` | `renderers: { home: class extends Renderer { onEnter() {} onLeave() {} } }` |
 | `barba.hooks.before(…)` and friends | `onLeave` / `onEnter` arrays, or the `NAVIGATE_*` events |
 | `data-barba-prevent` | `data-router-disabled` |
+| `preventRunning` | Nothing to set. A link clicked during a navigation is followed: in place of a page still loading, or as the navigation ends, the last one only. |
 | `@barba/prefetch` | `data-prefetch="hover"` or `"critical"`, `core.prefetch()` |
 
 A Barba tutorial's animation usually fades or moves the containers themselves. Port the wiring, not the motion: see [`taste.md`](taste.md).

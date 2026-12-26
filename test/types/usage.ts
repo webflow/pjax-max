@@ -104,6 +104,12 @@ const core = new Core<Data>({
   cleanAnchors: true
 });
 
+core.addEventListener('NAVIGATE_TO', ({ detail: { location, trigger } }) => {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.site-header a')) link.toggleAttribute('data-current', link.pathname === location.pathname);
+  if (trigger instanceof Element) trigger.getBoundingClientRect();
+});
+// @ts-expect-error a press comes before its page: it has no view yet
+core.addEventListener('NAVIGATE_TO', e => e.detail.to.view);
 core.addEventListener('NAVIGATE_OUT', e => e.detail.from.view, { once: true });
 core.addEventListener('NAVIGATE_IN', e => e.detail.to.data.backgroundColor.toUpperCase());
 core.addEventListener('NAVIGATE_END', e => [e.detail.from.page.title, e.detail.to.page.title, e.detail.location.href]);

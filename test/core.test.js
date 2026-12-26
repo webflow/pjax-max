@@ -221,25 +221,6 @@ describe('navigation', () => {
     expect(views()).toHaveLength(1);
   });
 
-  test('redirect() does nothing while a navigation is running', async () => {
-    let release;
-
-    class Slow extends Transition {
-      out() { return new Promise(resolve => { release = resolve; }); }
-    }
-
-    start({ transitions: { default: Slow } });
-    const first = core.redirect('/about');
-
-    await tick();
-    await core.redirect('/work');
-    release();
-    await first;
-
-    expect(location.pathname).toBe('/about');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
   test('the event mask takes input while a navigation runs, and lets go after', async () => {
     let release;
 
@@ -701,6 +682,1110 @@ describe('back and forward', () => {
   });
 });
 
+describe('a press during a navigation', () => {
+  // Every in half is held until release(), so a navigation runs for as long as a test needs.
+  const HELD = {};
+  const release = async () => {
+    HELD.release();
+    await tick(5);
+  };
+
+  class Held extends Transition {
+    in({ from }) { return new Promise(resolve => { HELD.release = () => { from.remove(); resolve(); }; }); }
+  }
+
+  const run = async (options = {}, path = '/') => {
+    const seen = [];
+
+    start({ transitions: { default: Held }, ...options }, path);
+    core.addEventListener('NAVIGATE_TO', e => seen.push(`to ${e.detail.location.pathname}`));
+    core.addEventListener('NAVIGATE_OUT', e => seen.push(`out ${e.detail.location.pathname}`));
+    core.addEventListener('NAVIGATE_END', e => seen.push(`end ${e.detail.location.pathname}`));
+
+    return seen;
+  };
+  const press = async selector => {
+    click(selector);
+    await tick(5);
+  };
+  const back = async () => {
+    history.back();
+    await tick(10);
+  };
+  const shown = () => views().map(view => view.dataset.routerView);
+
+  test('the last link clicked is where it lands, however many were, each told at its click', async () => {
+    const seen = await run({}, '/about');
+
+    await press('#work');
+    await press('#home');
+    await press('#about');
+    await press('#home');
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /', 'to /about', 'to /']);
+    expect(location.pathname).toBe('/work');
+
+    await release();
+
+    // Straight to the last: the one between never plays, and isn't told of again.
+    expect(seen.slice(5)).toEqual(['end /work', 'out /']);
+    expect(location.pathname).toBe('/');
+
+    await release();
+
+    expect(shown()).toEqual(['home']);
+    expect(core.transitioning).toBe(false);
+  });
+
+  test('only the pages that were shown are in the history', async () => {
+    await run();
+
+    const { index } = history.state.pjaxMax;
+    const { length } = history;
+
+    await press('#about');
+    await press('#work');
+    await press('#home');
+    await press('#work');
+    await release();
+    await release();
+
+    expect(history.length).toBe(length + 2);
+    expect(history.state.pjaxMax).toEqual({ index: index + 2, view: 'work' });
+
+    history.back();
+    await tick(10);
+    await release();
+
+    expect(location.pathname).toBe('/about');
+    expect(shown()).toEqual(['about']);
+  });
+
+  test('a click says so in the click itself, before anything of the navigation', () => {
+    const seen = [];
+
+    start();
+    for (const type of ['NAVIGATE_TO', 'NAVIGATE_OUT']) core.addEventListener(type, () => seen.push(type));
+    click('#work');
+
+    expect(seen).toEqual(['NAVIGATE_TO']);
+  });
+
+  test('its detail is the link and where it leads, though core.location is still the page coming in', async () => {
+    await run();
+    await press('#about');
+
+    const detail = new Promise(resolve => core.addEventListener('NAVIGATE_TO', e => resolve(e.detail), { once: true }));
+
+    await press('#work');
+
+    expect(await detail).toEqual({ trigger: document.querySelector('#work'), location: { href: `${ORIGIN}/work`, origin: ORIGIN, pathname: '/work', anchor: null } });
+    expect(core.location.pathname).toBe('/about');
+  });
+
+  test('the link of the page coming in lets go of the one clicked before it', async () => {
+    const seen = await run();
+
+    await press('#about');
+    await press('#work');
+    await press('#about');
+    await release();
+
+    expect(seen).toEqual(['to /about', 'out /about', 'to /work', 'to /about', 'end /about']);
+    expect(shown()).toEqual(['about']);
+    expect(location.pathname).toBe('/about');
+    expect(core.transitioning).toBe(false);
+  });
+
+  test('its own transition plays, with the link as its trigger', async () => {
+    const played = [];
+
+    class Wipe extends Transition {
+      async out({ trigger }) { played.push([this.name, trigger]); }
+    }
+
+    await run({ transitions: { default: Held, wipe: Wipe } });
+    await press('#about');
+    await press('#work');
+    await release();
+
+    expect(played).toEqual([['wipe', document.querySelector('#work')]]);
+  });
+
+  test('its page is fetched at the click, so it is in hand by its turn', async () => {
+    await run();
+    await press('#about');
+    await press('#work');
+
+    expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/about', '/work']);
+
+    await vi.waitFor(() => expect(core.cache.has(`${ORIGIN}/work`)).toBe(true));
+    await release();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('back and forward are told at the press too, whether they wait or not', async () => {
+    const seen = await run();
+
+    await press('#about');
+    await release();
+    seen.length = 0;
+
+    await back();
+    expect(seen).toEqual(['to /', 'out /']);
+
+    history.forward();
+    await tick(10);
+    expect(seen).toEqual(['to /', 'out /', 'to /about']);
+
+    await release();
+    expect(seen.slice(3)).toEqual(['end /', 'out /about']);
+
+    await release();
+    expect(shown()).toEqual(['about']);
+  });
+
+  test('a back press after a link is the one followed', async () => {
+    const seen = await run();
+
+    await press('#about');
+    await press('#work');
+    await back();
+    await release();
+    await release();
+
+    expect(seen).toEqual(['to /about', 'out /about', 'to /work', 'to /', 'end /about', 'out /', 'end /']);
+    expect(location.pathname).toBe('/');
+    expect(shown()).toEqual(['home']);
+  });
+
+  test('a link after a back press is the one followed, from the entry the browser went back to', async () => {
+    const seen = await run();
+    const { index } = history.state.pjaxMax;
+    const { length } = history;
+
+    await press('#about');
+    await back();
+    await press('#work');
+    await release();
+    await release();
+
+    expect(seen).toEqual(['to /about', 'out /about', 'to /', 'to /work', 'end /about', 'out /work', 'end /work']);
+    // Work took the place of About, which was gone back from.
+    expect(history.length).toBe(length + 1);
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'work' });
+
+    await back();
+    await release();
+
+    expect(location.pathname).toBe('/');
+    expect(shown()).toEqual(['home']);
+  });
+
+  test('the entries stay in order after two steps back and a link, so the next back is a back', async () => {
+    const directions = [];
+
+    class Directed extends Held {
+      async out({ direction }) { directions.push(direction); }
+    }
+
+    await run({ transitions: { default: Directed } });
+
+    const { index } = history.state.pjaxMax;
+
+    await press('#about');
+    await release();
+    await press('#work');
+    history.go(-2);
+    await tick(10);
+    await press('#about');
+    await release();
+    await release();
+
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'about' });
+
+    await back();
+    await release();
+
+    expect(location.pathname).toBe('/');
+    expect(directions).toEqual([null, null, null, 'back']);
+  });
+
+  test('back, then the link of the page coming in: it stays, on an entry of its own again', async () => {
+    const seen = await run();
+    const { index } = history.state.pjaxMax;
+
+    await press('#about');
+    await back();
+
+    expect(location.pathname).toBe('/');
+
+    await press('#about');
+    await release();
+
+    expect(seen).toEqual(['to /about', 'out /about', 'to /', 'to /about', 'end /about']);
+    expect(shown()).toEqual(['about']);
+    expect(location.pathname).toBe('/about');
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'about' });
+    expect(core.setState({ open: true })).toBe(true);
+
+    await back();
+    await release();
+
+    expect(shown()).toEqual(['home']);
+  });
+
+  test('redirect() waits as a link does, and resolves when its own navigation ends', async () => {
+    const seen = await run();
+    const ends = [];
+
+    core.redirect('/about').then(() => ends.push('about'));
+    await tick();
+    core.redirect('/work', undefined, 'timer').then(() => ends.push('work'));
+    await tick();
+
+    expect(ends).toEqual([]);
+
+    await release();
+    expect(ends).toEqual(['about']);
+
+    await release();
+    expect(ends).toEqual(['about', 'work']);
+    expect(seen).toEqual(['to /about', 'out /about', 'to /work', 'end /about', 'out /work', 'end /work']);
+  });
+
+  test('a redirect() another press takes the place of resolves then, so nothing awaits it for good', async () => {
+    await run();
+    core.redirect('/about');
+    await tick();
+
+    const work = core.redirect('/work');
+
+    await press('#home');
+    await work;
+
+    expect(core.transitioning).toBe(true);
+    expect(location.pathname).toBe('/about');
+  });
+
+  test('a redirect() from a NAVIGATE_IN or a NAVIGATE_END listener is followed', async () => {
+    const seen = await run();
+
+    core.addEventListener('NAVIGATE_IN', () => core.redirect('/work'), { once: true });
+    await press('#about');
+    await release();
+
+    expect(location.pathname).toBe('/work');
+
+    core.addEventListener('NAVIGATE_END', () => core.redirect('/'), { once: true });
+    await release();
+
+    // Its navigation is running: a press now waits for it, rather than start a second beside it.
+    expect(core.transitioning).toBe(true);
+    await press('#about');
+    expect(seen.at(-1)).toBe('to /about');
+
+    await release();
+    await release();
+    expect(shown()).toEqual(['about']);
+    expect(seen.filter(what => what.startsWith('end'))).toEqual(['end /about', 'end /work', 'end /', 'end /about']);
+  });
+
+  test('a redirect() from a NAVIGATE_END listener takes the place of a press that is waiting, as the later of the two', async () => {
+    const seen = await run();
+    let settled = false;
+
+    core.addEventListener('NAVIGATE_END', () => core.redirect('/'), { once: true });
+    await press('#about');
+    core.redirect('/work').then(() => { settled = true; });
+    await release();
+
+    expect(settled).toBe(true);
+    expect(location.pathname).toBe('/');
+
+    await release();
+
+    expect(shown()).toEqual(['home']);
+    expect(core.transitioning).toBe(false);
+    expect(seen).toEqual(['to /about', 'out /about', 'to /work', 'end /about', 'to /', 'out /', 'end /']);
+  });
+
+  test('and so does one a moment after it, before the press has set off', async () => {
+    const seen = await run();
+
+    core.addEventListener('NAVIGATE_END', () => Promise.resolve().then(() => core.redirect('/')), { once: true });
+    await press('#about');
+    await press('#work');
+    await release();
+    await release();
+
+    expect(shown()).toEqual(['home']);
+    expect(seen).toEqual(['to /about', 'out /about', 'to /work', 'end /about', 'to /', 'out /', 'end /']);
+  });
+
+  test('a link to an #anchor on the page coming in goes to it once the page is in', async () => {
+    await run();
+    await press('#about');
+    await press('#team');
+
+    expect(assign).not.toHaveBeenCalled();
+
+    await release();
+
+    expect(assign.mock.calls).toEqual([[`${ORIGIN}/about#team`]]);
+    expect(shown()).toEqual(['about']);
+  });
+
+  test('a bare # is no press: the link clicked before it is still followed', async () => {
+    await run();
+    document.querySelector('nav').insertAdjacentHTML('beforeend', '<a id="toggle" href="#">Menu</a>');
+    await press('#about');
+    await press('#work');
+    await press('#toggle');
+
+    expect(lastClickPrevented).toBe(true);
+
+    await release();
+    expect(location.pathname).toBe('/work');
+  });
+
+  test('nor is an #anchor the page coming in sets for itself', async () => {
+    const seen = await run();
+
+    await press('#about');
+    await press('#work');
+    history.pushState(null, '', '/about#team');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await release();
+
+    expect(seen).toEqual(['to /about', 'out /about', 'to /work', 'end /about', 'out /work']);
+    expect(location.pathname).toBe('/work');
+  });
+
+  test('an #anchor it sets with nothing waiting has its entry stamped once it is in, and no press is told', async () => {
+    const seen = await run();
+    const { index } = history.state.pjaxMax;
+
+    await press('#about');
+    history.pushState(null, '', '/about#team');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await release();
+
+    expect(seen).toEqual(['to /about', 'out /about', 'end /about']);
+    expect(history.state.pjaxMax).toEqual({ index: index + 2, view: 'about' });
+    expect(core.location.anchor).toBe('#team');
+  });
+
+  test('a link in the page being left is not followed, by key or by click', async () => {
+    const seen = await run();
+
+    document.querySelector('[data-router-view]').insertAdjacentHTML('beforeend', '<a id="next" href="next/">Next</a>');
+    await press('#about');
+    await press('#next');
+
+    // Relative to the page it was on, it would lead somewhere else by now.
+    expect(document.querySelector('#next').href).toBe(`${ORIGIN}/next/`);
+    expect(lastClickPrevented).toBe(true);
+
+    await release();
+    expect(seen).toEqual(['to /about', 'out /about', 'end /about']);
+  });
+
+  test('a link in the page coming in is, where something put the click on it', async () => {
+    serve({ ...PAGES, '/about': html('about', 'About', '<a id="more" href="/work">More</a>') });
+    await run();
+    await press('#about');
+    await press('#more');
+    await release();
+
+    expect(location.pathname).toBe('/work');
+  });
+
+  test('before the first page\'s renderer is ready nothing has set off, so the last click takes the place of the one before', async () => {
+    let ready;
+    let settled = false;
+    const seen = await run({ renderers: { home: () => new Promise(resolve => { ready = () => resolve({ default: Renderer }); }) } });
+    const { index } = history.state.pjaxMax;
+
+    core.redirect('/about').then(() => { settled = true; });
+    await press('#work');
+    expect(seen).toEqual(['to /about', 'to /work']);
+
+    ready();
+    await tick(5);
+    expect(settled).toBe(true);
+    expect(core.transitioning).toBe(true);
+
+    await release();
+
+    expect(seen).toEqual(['to /about', 'to /work', 'out /work', 'end /work']);
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'work' });
+    expect(shown()).toEqual(['work']);
+  });
+
+  test('so a redirect() from a NAVIGATE_TO listener sends a press somewhere else before anything of it plays', async () => {
+    const seen = await run();
+
+    core.addEventListener('NAVIGATE_TO', e => e.detail.location.pathname === '/work' && core.redirect('/about'));
+    await press('#work');
+    await release();
+
+    expect(seen).toEqual(['to /work', 'to /about', 'out /about', 'end /about']);
+    expect(shown()).toEqual(['about']);
+    expect(history.state.pjaxMax.view).toBe('about');
+  });
+
+  test('a link clicked again while its page is still being fetched asks for it once', async () => {
+    let answer;
+
+    serve({ ...PAGES, '/about': () => new Promise(resolve => { answer = () => resolve(htmlResponse(PAGES['/about'])); }) });
+    await run();
+    await press('#about');
+    await press('#about');
+    await press('#about');
+    answer();
+    await tick(5);
+    await release();
+
+    expect(shown()).toEqual(['about']);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // Its page is in hand, and then its transition throws.
+  class Breaks extends Transition {
+    in() { return new Promise((resolve, reject) => { HELD.release = () => reject(new Error('in failed')); }); }
+  }
+
+  test('a navigation that fails gives the browser the page clicked since, once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await run({ transitions: { default: Breaks } });
+
+    let settled = false;
+
+    await press('#work');
+    core.redirect('/about').then(() => { settled = true; });
+    await release();
+
+    expect(assign.mock.calls).toEqual([[`${ORIGIN}/about`]]);
+    expect(settled).toBe(true);
+  });
+
+  test('and the page gone back to, after a back press', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await run({ transitions: { default: Breaks } });
+    await press('#work');
+    await back();
+    await release();
+
+    expect(assign.mock.calls).toEqual([[`${ORIGIN}/`]]);
+  });
+
+  test('destroy() lets go of it', async () => {
+    const seen = await run();
+
+    await press('#about');
+
+    const work = core.redirect('/work');
+
+    core.destroy();
+    await work;
+    await release();
+
+    expect(seen).toEqual(['to /about', 'out /about', 'to /work', 'end /about']);
+    expect(location.pathname).toBe('/about');
+  });
+});
+
+describe('a press while the page is still loading', () => {
+  // Pages land when the test says: land('/work'). The rest are served at once.
+  let answers;
+  let played;
+  let releaseOut;
+  let holdOut;
+
+  const slow = (...paths) => {
+    answers = {};
+    serve({
+      ...PAGES,
+      ...Object.fromEntries(paths.map(path => [path, () => new Promise(resolve => { answers[path] = () => resolve(htmlResponse(PAGES[path])); })]))
+    });
+    // As fetch does: an aborted request rejects.
+    const served = fetchMock;
+
+    fetchMock = vi.fn((url, init) => new Promise((resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      served(url, init).then(resolve, reject);
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+  };
+  const land = async path => {
+    answers[path]();
+    await tick(5);
+  };
+
+  class Log extends Transition {
+    out({ trigger, direction, next }) {
+      played.push(['out', this.name, trigger?.id ?? trigger, direction]);
+      this.outs = (this.outs ?? 0) + 1;
+      next.then(page => played.push(['next', page.slug]));
+
+      return holdOut ? new Promise(resolve => { releaseOut = resolve; }) : Promise.resolve();
+    }
+
+    async in({ from, to, trigger, direction }) {
+      played.push(['in', this.name, to.dataset.routerView, trigger?.id ?? trigger, direction, this.outs ?? 0]);
+      from.remove();
+    }
+  }
+
+  const run = async (options = {}, path = '/') => {
+    const seen = [];
+
+    start({ transitions: { default: Log }, ...options }, path);
+    core.addEventListener('NAVIGATE_TO', e => seen.push(`to ${e.detail.location.pathname}`));
+    core.addEventListener('NAVIGATE_OUT', e => seen.push(`out ${e.detail.location.pathname}`));
+    core.addEventListener('NAVIGATE_IN', e => seen.push(`in ${e.detail.location.pathname}`));
+    core.addEventListener('NAVIGATE_END', e => seen.push(`end ${e.detail.location.pathname}`));
+    await tick();
+
+    return seen;
+  };
+  const press = async selector => {
+    click(selector);
+    await tick(5);
+  };
+  const back = async (steps = -1) => {
+    history.go(steps);
+    await tick(10);
+  };
+  const shown = () => views().map(view => view.dataset.routerView);
+
+  beforeEach(() => {
+    played = [];
+    holdOut = false;
+  });
+
+  test('turns the navigation to its own page: the one still loading is let go of, and never comes in', async () => {
+    slow('/work');
+
+    const seen = await run();
+    const { index } = history.state.pjaxMax;
+    const { length } = history;
+
+    await press('#work');
+    expect(location.pathname).toBe('/work');
+
+    await press('#about');
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /about', 'out /about', 'in /about', 'end /about']);
+    expect(shown()).toEqual(['about']);
+    expect(core.transitioning).toBe(false);
+
+    // It took the entry too: the page nobody saw isn't there to go back to.
+    expect(history.length).toBe(length + 1);
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'about' });
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+
+    await back();
+    expect(location.pathname).toBe('/');
+    expect(shown()).toEqual(['home']);
+  });
+
+  test('the page being left is left once, by one out half, and that instance brings the new page in', async () => {
+    slow('/work');
+
+    const hooks = [];
+
+    class Home extends Renderer {
+      onLeave() { hooks.push('onLeave'); }
+      onLeaveCompleted() { hooks.push('onLeaveCompleted'); }
+    }
+
+    await run({ renderers: { home: Home } });
+    await press('#work');
+    await press('#about');
+
+    expect(hooks).toEqual(['onLeave', 'onLeaveCompleted']);
+    // The new press's own trigger is what brings the page in, and `next` never named the page that didn't come.
+    expect(played).toEqual([['out', 'default', 'work', null], ['next', 'about'], ['in', 'default', 'about', 'about', null, 1]]);
+  });
+
+  test('an out half waiting on next gets the page that comes, however often it turns', async () => {
+    slow('/work', '/about');
+
+    const got = [];
+
+    class Waits extends Transition {
+      async out({ next }) { got.push((await next).slug); }
+    }
+
+    const seen = await run({ transitions: { default: Waits } });
+
+    await press('#work');
+    await press('#about');
+    await press('#work');
+    await press('#about');
+    expect(got).toEqual([]);
+
+    await land('/about');
+
+    expect(got).toEqual(['about']);
+    expect(shown()).toEqual(['about']);
+    expect(seen.slice(-3)).toEqual(['out /about', 'in /about', 'end /about']);
+    // The two let go of on the way were aborted.
+    expect(fetchMock.mock.calls.map(([, { signal }]) => signal.aborted)).toEqual([true, true, true, false]);
+  });
+
+  test('once the page is in hand it is the one that comes in, and a press waits for it', async () => {
+    slow('/work');
+    holdOut = true;
+
+    const seen = await run();
+
+    await press('#work');
+    await land('/work');
+    await press('#about');
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /about']);
+
+    holdOut = false;
+    releaseOut();
+    await tick(10);
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /about', 'in /work', 'end /work', 'out /about', 'in /about', 'end /about']);
+  });
+
+  test('a page whose renderer is still loading is not in hand yet', async () => {
+    let arrive;
+
+    const seen = await run({ renderers: { work: () => new Promise(resolve => { arrive = () => resolve({ default: Renderer }); }) } });
+
+    await press('#work');
+    expect(played).toEqual([['out', 'default', 'work', null]]);
+
+    await press('#about');
+    arrive();
+    await tick(5);
+
+    expect(played.slice(1)).toEqual([['next', 'about'], ['in', 'default', 'about', 'about', null, 1]]);
+    expect(seen.at(-1)).toBe('end /about');
+  });
+
+  test('next comes with the page and its renderer, which loads while out plays', async () => {
+    let arrive;
+    let asked = 0;
+
+    holdOut = true;
+    await run({ renderers: { work: () => { asked += 1; return new Promise(resolve => { arrive = () => resolve({ default: Renderer }); }); } } });
+    await press('#work');
+
+    expect(asked).toBe(1);
+    expect(played).toEqual([['out', 'default', 'work', null]]);
+
+    arrive();
+    await tick(5);
+    expect(played.at(-1)).toEqual(['next', 'work']);
+
+    releaseOut();
+    await tick(5);
+    expect(shown()).toEqual(['work']);
+  });
+
+  test('back brings the page being left back in, from where it was, and tells the transition so', async () => {
+    slow('/work');
+
+    const scrolled = [];
+
+    vi.spyOn(window, 'scrollTo').mockImplementation((x, y) => scrolled.push(y));
+    window.scrollY = 640;
+
+    const seen = await run({ manualScrollRestoration: true });
+    const { index } = history.state.pjaxMax;
+
+    await press('#work');
+    window.scrollY = 0;
+    await back();
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /', 'out /', 'in /', 'end /']);
+    expect(played).toEqual([['out', 'default', 'work', null], ['next', 'home'], ['in', 'default', 'home', 'popstate', 'back', 1]]);
+    expect(location.pathname).toBe('/');
+    expect(history.state.pjaxMax).toEqual({ index, view: 'home' });
+    expect(scrolled.at(-1)).toBe(640);
+
+    delete window.scrollY;
+  });
+
+  test('the link of the page being left brings that back in, on the entry that was pushed', async () => {
+    slow('/work');
+
+    const seen = await run();
+    const { index } = history.state.pjaxMax;
+
+    await press('#work');
+    await press('#home');
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /', 'out /', 'in /', 'end /']);
+    expect(played.at(-1)).toEqual(['in', 'default', 'home', 'home', null, 1]);
+    expect(location.pathname).toBe('/');
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'home' });
+
+    // The same page twice over: one step back changes nothing on screen, and the router keeps up with it.
+    await back();
+    expect(seen.at(-1)).toBe('end /');
+    await press('#about');
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'about' });
+  });
+
+  test('back, then a link, while each is still loading: the link, from the entry the browser went back to', async () => {
+    slow('/work', '/about');
+
+    const seen = await run();
+    const { index } = history.state.pjaxMax;
+    const { length } = history;
+
+    await press('#work');
+    core.cache.delete(`${ORIGIN}/`);
+    slow('/', '/about');
+    history.back();
+    await tick(10);
+    await press('#about');
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /', 'out /', 'to /about', 'out /about']);
+
+    await land('/about');
+
+    expect(shown()).toEqual(['about']);
+    // Not in place of Home's entry, which was there before.
+    expect(history.length).toBe(length + 1);
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'about' });
+
+    core.cache.set(`${ORIGIN}/`, { ...core.cache.get(`${ORIGIN}/about`), url: `${ORIGIN}/`, slug: 'home' });
+    await back();
+    expect(location.pathname).toBe('/');
+  });
+
+  test('a link pressed while back is still loading goes on from there', async () => {
+    const seen = await run();
+
+    await press('#about');
+    core.cache.delete(`${ORIGIN}/`);
+    slow('/');
+    seen.length = 0;
+
+    const { index } = history.state.pjaxMax;
+
+    await back();
+    await press('#work');
+
+    expect(seen).toEqual(['to /', 'out /', 'to /work', 'out /work', 'in /work', 'end /work']);
+    expect(history.state.pjaxMax).toEqual({ index, view: 'work' });
+    expect(played.at(-1)).toEqual(['in', 'default', 'work', 'work', null, 1]);
+  });
+
+  test('the same link again changes nothing, and asks for nothing more', async () => {
+    slow('/work');
+
+    const seen = await run();
+
+    await press('#work');
+    await press('#work');
+    await press('#work');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await land('/work');
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /work', 'to /work', 'in /work', 'end /work']);
+    expect(shown()).toEqual(['work']);
+  });
+
+  test('two in one task end on the last of them, the page it set out for included', async () => {
+    slow('/work');
+
+    const seen = await run();
+
+    await press('#work');
+    core.redirect('/about');
+    core.redirect('/work');
+    await tick(5);
+    await land('/work');
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /about', 'to /work', 'in /work', 'end /work']);
+    expect(shown()).toEqual(['work']);
+    expect(core.transitioning).toBe(false);
+  });
+
+  test('its transition is the one that is playing, whatever the new link names', async () => {
+    slow('/about');
+
+    class Wipe extends Log {}
+
+    await run({ transitions: { default: Log, wipe: Wipe } });
+    await press('#about');
+    await press('#work');
+
+    expect(played.map(([half, name]) => [half, name])).toEqual([['out', 'default'], ['next', 'work'], ['in', 'default']]);
+  });
+
+  test('halves looked up by view are still: the out by the page left, the in by the page that comes', async () => {
+    slow('/work');
+
+    class HomeOut extends Log {}
+    class AboutIn extends Log {}
+
+    await run({ transitions: { default: Log, home: HomeOut, about: AboutIn } });
+    await press('#team');
+    await tick(5);
+    played.length = 0;
+    await core.redirect('/');
+    played.length = 0;
+
+    core.redirect('/work', 'none');
+    await tick(5);
+    await press('#about');
+
+    expect(played.map(([half, name]) => [half, name])).toEqual([['out', 'home'], ['next', 'about'], ['in', 'about']]);
+  });
+
+  test('choose is asked once, for the page it set out for', async () => {
+    slow('/work');
+
+    const choose = vi.fn();
+
+    await run({ choose });
+    await press('#work');
+    choose.mockClear();
+    await press('#about');
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  test('the promise of the redirect() it takes the place of resolves then, and its own at the end', async () => {
+    slow('/work', '/about');
+    await run();
+
+    const ends = [];
+
+    core.redirect('/work').then(() => ends.push('work'));
+    await tick(5);
+    core.redirect('/about').then(() => ends.push('about'));
+    await tick(5);
+    expect(ends).toEqual(['work']);
+
+    await land('/about');
+    expect(ends).toEqual(['work', 'about']);
+  });
+
+  test('a redirect() from onLeave goes before anything has played, by its own transition', async () => {
+    slow('/work');
+
+    class Wipe extends Log {}
+
+    const guard = ({ location }) => location.pathname === '/work' && core.redirect('/about', 'wipe');
+    const seen = await run({ transitions: { default: Log, wipe: Wipe }, onLeave: [guard] });
+
+    await press('#work');
+
+    expect(seen).toEqual(['to /work', 'to /about', 'out /work', 'out /about', 'in /about', 'end /about']);
+    expect(played.map(([half, name]) => [half, name])).toEqual([['out', 'wipe'], ['next', 'about'], ['in', 'wipe']]);
+    expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/about']);
+  });
+
+  test('one from the out half itself is seen at once', async () => {
+    slow('/work');
+
+    class Sends extends Log {
+      out(context) {
+        if (context.trigger !== 'sent') core.redirect('/about', undefined, 'sent');
+        return super.out(context);
+      }
+    }
+
+    await run({ transitions: { default: Sends } });
+    await press('#work');
+
+    expect(shown()).toEqual(['about']);
+    expect(core.transitioning).toBe(false);
+  });
+
+  test('a page prefetched when it was let go of still lands in the cache', async () => {
+    slow('/work');
+    await run();
+    core.prefetch('/work');
+    await tick();
+    await press('#work');
+    await press('#about');
+
+    expect(shown()).toEqual(['about']);
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
+
+    await land('/work');
+    await vi.waitFor(() => expect(core.cache.has(`${ORIGIN}/work`)).toBe(true));
+    expect(shown()).toEqual(['about']);
+  });
+
+  test('a page it turned to that fails is the browser\'s, and an undo comes back to the page that was left', async () => {
+    slow('/work');
+    fetchMock = vi.fn(fetchMock);
+
+    const served = fetch;
+
+    vi.stubGlobal('fetch', vi.fn((url, init) => (url.endsWith('/gone') ? Promise.resolve(new Response(null, { status: 204 })) : served(url, init))));
+
+    const seen = await run();
+    const { index } = history.state.pjaxMax;
+
+    vi.useFakeTimers();
+    click('#work');
+    await vi.advanceTimersByTimeAsync(5);
+    core.redirect('/gone');
+    await vi.advanceTimersByTimeAsync(5);
+
+    expect(assign.mock.calls).toEqual([[`${ORIGIN}/gone`]]);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    await tick(5);
+
+    expect(seen).toEqual(['to /work', 'out /work', 'to /gone', 'out /gone', 'to /', 'out /', 'in /', 'end /']);
+    expect(played).toEqual([['out', 'default', 'work', null], ['next', 'home'], ['in', 'default', 'home', 'script', null, 1]]);
+    expect(location.pathname).toBe('/');
+    expect(history.state.pjaxMax).toEqual({ index: index + 1, view: 'home' });
+    expect(core.transitioning).toBe(false);
+  });
+
+  test('nothing rejects unheard as pages are let go of', async () => {
+    const unheard = [];
+    const hear = reason => unheard.push(reason);
+
+    process.on('unhandledRejection', hear);
+    slow('/work', '/about');
+    await run({ onLeave: [({ location }) => location.pathname === '/about' && core.redirect('/')] });
+    await press('#work');
+    await press('#about');
+    await tick(20);
+    process.off('unhandledRejection', hear);
+
+    expect(unheard).toEqual([]);
+    expect(shown()).toEqual(['home']);
+    expect(core.transitioning).toBe(false);
+  });
+
+  test('destroy() in the middle of it stops there', async () => {
+    slow('/work', '/about');
+    await run();
+    await press('#work');
+
+    const about = core.redirect('/about');
+
+    await tick(5);
+    core.destroy();
+    await about;
+
+    expect(shown()).toEqual(['home']);
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe('a press on the event mask', () => {
+  // happy-dom lays nothing out: what is under a point is said here.
+  const at = (...stack) => { document.elementsFromPoint = () => [document.querySelector('[data-pjax-mask]'), ...stack.map(what => (typeof what === 'string' ? document.querySelector(what) : what)), document.body]; };
+  const tap = async (init = {}) => {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX: 40, clientY: 20, ...init });
+
+    document.querySelector('[data-pjax-mask]').dispatchEvent(event);
+    await tick(5);
+
+    return event;
+  };
+
+  let release;
+
+  class Slow extends Transition {
+    in({ from }) { return new Promise(resolve => { release = () => { from.remove(); resolve(); }; }); }
+  }
+
+  afterEach(() => { delete document.elementsFromPoint; });
+
+  test('goes to the link under it, so a header under the mask is as live as one over it', async () => {
+    start({ transitions: { default: Slow } });
+    click('#about');
+    await tick(5);
+    at('#work');
+    await tap();
+    release();
+    await tick(5);
+
+    expect(location.pathname).toBe('/work');
+  });
+
+  test('is that link\'s click, where it was pressed: its listeners run, and can keep it', async () => {
+    const heard = [];
+
+    start({ transitions: { default: Slow } });
+    document.querySelector('nav').insertAdjacentHTML('beforeend', '<a id="cart" href="/work"><b>Cart</b></a>');
+    document.querySelector('#cart').addEventListener('click', e => {
+      heard.push([e.target.localName, e.clientX, e.clientY]);
+      e.preventDefault();
+    });
+    click('#about');
+    await tick(5);
+    at('#cart b');
+    await tap();
+    release();
+    await tick(5);
+
+    expect(heard).toEqual([['b', 40, 20]]);
+    expect(location.pathname).toBe('/about');
+  });
+
+  test('goes nowhere in either view, on what isn\'t a link, or with a modifier key', async () => {
+    serve({ ...PAGES, '/about': html('about', 'About', '<a id="more" href="/work">More</a>') });
+    start({ transitions: { default: Slow } });
+    document.querySelector('[data-router-view]').insertAdjacentHTML('beforeend', '<a id="old" href="/work">Old</a>');
+    document.querySelector('nav').insertAdjacentHTML('beforeend', '<button id="menu">Menu</button>');
+    click('#about');
+    await tick(5);
+
+    const told = [];
+
+    core.addEventListener('NAVIGATE_TO', e => told.push(e.detail.location.pathname));
+
+    for (const under of ['#old', '#more', '#menu', 'nav']) {
+      at(under);
+      await tap();
+    }
+
+    at('#work');
+    await tap({ metaKey: true });
+    await tap({ ctrlKey: true });
+
+    expect(told).toEqual([]);
+
+    release();
+    await tick(5);
+    expect(location.pathname).toBe('/about');
+  });
+
+  test('is the site\'s, if it prevented it', async () => {
+    const take = e => e.target.matches('[data-pjax-mask]') && e.preventDefault();
+
+    start({ transitions: { default: Slow } });
+    document.addEventListener('click', take, true);
+    click('#about');
+    await tick(5);
+    at('#work');
+    await tap();
+    document.removeEventListener('click', take, true);
+    release();
+    await tick(5);
+
+    expect(location.pathname).toBe('/about');
+  });
+});
+
 describe('choose', () => {
   // A transition that records each half: the key it was picked by, and the instance.
   const recorder = () => {
@@ -850,7 +1935,7 @@ describe('choose', () => {
     }));
   });
 
-  test('an entry the browser has already left has no slug: two back presses before the first page is ready', async () => {
+  test('two back presses before the first page is ready go straight to the second entry, with its slug', async () => {
     const choose = vi.fn();
     let ready;
 
@@ -873,9 +1958,10 @@ describe('choose', () => {
     history.back();
     await tick(10);
     ready();
-    await vi.waitFor(() => expect(ends).toEqual(['/about', '/']));
+    await vi.waitFor(() => expect(ends).toEqual(['/']));
 
-    expect(choose.mock.calls.map(([{ to }]) => [to.location.pathname, to.slug])).toEqual([['/about', null], ['/', 'home']]);
+    expect(choose.mock.calls.map(([{ to, direction }]) => [to.location.pathname, to.slug, direction])).toEqual([['/', 'home', 'back']]);
+    expect(history.state.pjaxMax).toEqual({ index: 0, view: 'home' });
   });
 
   test('an entry another script pushed has no slug', async () => {
@@ -1710,16 +2796,28 @@ describe('a fallback the browser starts and then drops', () => {
     expect(location.pathname).toBe('/');
   });
 
-  test('nothing else starts while the browser has the page', async () => {
+  test('a link pressed while the browser has the page is the browser\'s, in place of the page it was loading', async () => {
     serve({ ...PAGES, '/work': dropped });
     start();
     await core.redirect('/about');
     await core.redirect('/work');
 
-    // Ignored, like any navigation asked for while one is running.
-    await core.redirect('/');
+    const told = [];
 
+    core.addEventListener('NAVIGATE_TO', e => told.push(e.detail.location.pathname));
+    click('#home');
+
+    // Nothing starts from a view that has been left: the browser is asked, and says no more than it did of /work.
+    expect(assign.mock.calls).toEqual([[`${ORIGIN}/work`], [`${ORIGIN}/`]]);
     expect(location.pathname).toBe('/work');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await wait();
+
+    // It stayed: the page that was left is back, and with it where the visitor is.
+    expect(slugs()).toEqual(['about']);
+    expect(location.pathname).toBe('/about');
+    expect(told).toEqual(['/', '/about']);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

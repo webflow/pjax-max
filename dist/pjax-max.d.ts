@@ -62,6 +62,12 @@ export interface ViewRef<D extends ViewData = ViewData> {
   data: D;
 }
 
+/** A press, and where it leads: its page may not have been fetched yet. */
+export interface NavigateToDetail {
+  trigger: Trigger;
+  location: RouterLocation;
+}
+
 export interface NavigateOutDetail<D extends ViewData = ViewData> {
   from: ViewRef<D>;
   trigger: Trigger;
@@ -83,7 +89,21 @@ export interface NavigateEndDetail<D extends ViewData = ViewData> {
 }
 
 export interface CoreEventMap<D extends ViewData = ViewData> {
-  /** A navigation started; the out half is about to run. */
+  /**
+   * A press, as it's made: a link clicked, back or forward, or a
+   * `redirect()`, whether its navigation starts there and then or waits for
+   * one that is running. The last one says where the visitor is going, so
+   * what isn't part of a transition (a menu's mark on the current page)
+   * follows this event. When a navigation is undone it comes with the page
+   * that was left.
+   */
+  NAVIGATE_TO: CustomEvent<NavigateToDetail>;
+  /**
+   * A navigation started; the out half is about to run. It comes again, with
+   * the new `location` and `trigger`, when a press sends the navigation to
+   * another page while the first is still loading: the out half doesn't run
+   * again.
+   */
   NAVIGATE_OUT: CustomEvent<NavigateOutDetail<D>>;
   /** The new view is in the document and `document.title` is its page's; the in half is about to run. */
   NAVIGATE_IN: CustomEvent<NavigateInDetail<D>>;
@@ -105,11 +125,13 @@ export interface OutContext<D extends ViewData = ViewData> {
   data: { from: D };
   /**
    * The incoming page, parsed but not yet in the document. Resolves as soon
-   * as it is in hand (at once from the cache or a finished prefetch). If the
-   * page can't be loaded it stays pending while the browser loads it
-   * instead. Should the browser not replace the page either, it resolves
-   * with the page the navigation left, which then comes back in through
-   * this instance's `in`.
+   * as it is in hand, its Renderer's code with it (at once from the cache or
+   * a finished prefetch), and the page it names is the one that comes in: a
+   * press made while a page is still loading sends the navigation to
+   * another, and `next` is then that one. If the page can't be loaded it
+   * stays pending while the browser loads it instead. Should the browser not
+   * replace the page either, it resolves with the page the navigation left,
+   * which then comes back in through this instance's `in`.
    */
   next: Promise<Page<D>>;
   /** Finish this half. What it's called with is ignored, so it can be a GSAP callback: `onComplete: done`. */
@@ -122,8 +144,13 @@ export interface InContext<D extends ViewData = ViewData> {
   from: HTMLElement;
   /** The incoming view, live in the document. */
   to: HTMLElement;
+  /**
+   * What the page coming in was asked for with, as `direction` is. As `out`
+   * had them, unless another press sent the navigation to its own page while
+   * the first was still loading: a transition that ties the page to the link
+   * it started from compares the two.
+   */
   trigger: Trigger;
-  /** As `out` had it. */
   direction: Direction | null;
   data: { from: D; to: D };
   /** Finish this half. What it's called with is ignored, so it can be a GSAP callback: `onComplete: done`. */
@@ -278,7 +305,10 @@ export interface CoreOptions<D extends ViewData = ViewData> {
    * browser doesn't load the one it was sent to.
    */
   choose?: (context: ChooseContext) => string | null | undefined | void;
-  /** Run at the start of every navigation, before the out half. */
+  /**
+   * Run at the start of every navigation, before the out half, and again if
+   * a press sends it to another page while the first is still loading.
+   */
   onLeave?: Array<(detail: NavigateOutDetail<D>) => void>;
   /** Run once the new view is in the document, before the in half. `core.namespace` and `document.title` are already the new page's. */
   onEnter?: Array<(detail: NavigateInDetail<D>) => void>;
@@ -346,7 +376,12 @@ export interface CoreOptions<D extends ViewData = ViewData> {
  * handler already prevented.
  *
  * During a navigation a `[data-pjax-mask]` layer takes pointer, wheel and
- * touch input, and back and forward presses wait their turn.
+ * touch input. A press made meanwhile isn't lost: a link clicked outside the
+ * views (the header's, a menu's, under the layer too), a `redirect()`, back
+ * or forward. While the page the navigation goes to is still loading, it
+ * goes to the new one instead, through the transition under way. Once that
+ * page is in hand it comes in, and the last press is followed as the
+ * navigation ends. A link in the page being left isn't followed.
  *
  * As each new view goes in, before `NAVIGATE_IN`, a live region
  * (`[data-pjax-announcer]`) reads its page's title to screen readers. Once
@@ -361,8 +396,9 @@ export interface CoreOptions<D extends ViewData = ViewData> {
  * a second later (the URL answered 204, it is a download, a leave prompt
  * was cancelled), the navigation is undone: the page that was left comes
  * back in, through the `in` of the transition instance whose `out` ran,
- * with every event and hook of a navigation. After `destroy()` a navigation
- * that fails stops silently.
+ * with every event and hook of a navigation. A link pressed since is the
+ * page the browser is given instead. After `destroy()` a navigation that
+ * fails stops silently.
  */
 export class Core<D extends ViewData = ViewData, S extends EntryState = EntryState> extends EventTarget {
   constructor(options?: CoreOptions<D>);
@@ -398,9 +434,12 @@ export class Core<D extends ViewData = ViewData, S extends EntryState = EntrySta
   /**
    * Navigate to a URL. Relative URLs resolve against the current page;
    * other origins load normally. `contextual` names a transition for both
-   * halves, as a link's `data-transition` does. Resolves when the navigation
-   * ends, or at once, without navigating, if one is already running or the
-   * URL is the current page.
+   * halves, as a link's `data-transition` does. A navigation that is
+   * running goes to this page instead if its own is still loading.
+   * Otherwise this one waits for its end, its page fetched meanwhile, and a
+   * later press or `redirect()` takes its place. Resolves when its own
+   * navigation ends, or at once, without navigating, if the URL is the
+   * current page, or as another takes its place.
    */
   redirect(href: string, contextual?: string, trigger?: Trigger): Promise<void>;
   /**

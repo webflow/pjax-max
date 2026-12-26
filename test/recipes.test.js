@@ -269,6 +269,50 @@ describe.each([['Slide', 'slide'], ['Overlap', 'overlap']])('%s', (_, name) => {
   });
 });
 
+describe('a page still loading as another link is pressed', () => {
+  const never = () => new Promise(() => {});
+
+  test.each(['mask', 'slide', 'instant', 'overlap', 'morph'])('%s brings that link\'s page in, and comes to rest with it', async name => {
+    start({ routes: { '/about': never } });
+    core.redirect('/about', name);
+    await tick(40);
+    await core.redirect('/work');
+    finishTail();
+
+    expectAtRest('work');
+    expect(location.pathname).toBe('/work');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test.each(['mask', 'slide', 'instant', 'overlap', 'morph'])('%s brings the page that was left back in, on back', async name => {
+    start({ routes: { '/about': never } });
+    core.redirect('/about', name);
+    await tick(40);
+
+    const end = ended();
+
+    history.back();
+    await end;
+    finishTail();
+
+    expectAtRest('home');
+    expect(location.pathname).toBe('/');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('Mask takes the color of the page that comes, not of the one it set out for', async () => {
+    let shown;
+
+    start({ routes: { '/about': never } });
+    core.addEventListener('NAVIGATE_IN', () => { shown = [layer('.mask').style.opacity, layer('.mask').style.backgroundColor]; });
+    core.redirect('/about');
+    await tick(40);
+    await core.redirect('/work');
+
+    expect(shown).toEqual(['1', COLORS.work]);
+  });
+});
+
 describe('Slide', () => {
   test('back and forward slide the other way', async () => {
     const ran = [];
@@ -629,6 +673,27 @@ describe('Morph', () => {
     await follow('#card');
 
     expectAtRest('about');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('a link pressed while the card\'s page is still loading: its page is cut to, and the card\'s image doesn\'t fly into it', async () => {
+    const work = add(page('work', SEE_THROUGH), '<figure id="plate" data-entrance><svg data-morph></svg></figure>');
+
+    start({ routes: { '/': home(), '/about': () => new Promise(() => {}), '/work': work } });
+    layer('#card').click();
+    await tick(40);
+    expect(document.documentElement.classList.contains('is-morphing')).toBe(true);
+
+    let washes;
+
+    core.addEventListener('NAVIGATE_END', () => { washes = document.querySelectorAll('.morph-wash').length; }, { once: true });
+    await core.redirect('/work');
+
+    expect(washes).toBe(0);
+    expect(layer('#plate').hasAttribute('data-entrance'), 'the figure enters as ever').toBe(true);
+
+    finishTail();
+    expectAtRest('work');
     expect(warn).not.toHaveBeenCalled();
   });
 

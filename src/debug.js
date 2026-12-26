@@ -181,6 +181,14 @@ export function createDebug({ stall = 3000 } = {}) {
     let nav = null;
     let fallen = null;
 
+    // Kept by the promise it resolves: when the page a navigation waits for is in hand, whichever it turns to.
+    const signalled = () => {
+      let resolve;
+      const promise = new Promise(done => { resolve = done; });
+
+      return Object.assign(promise, { resolve });
+    };
+
     const later = (fn, ms) => {
       const timer = setTimeout(() => {
         timers.delete(timer);
@@ -235,15 +243,20 @@ export function createDebug({ stall = 3000 } = {}) {
     }), { signal });
 
     return {
-      start: guard(({ location, contextual, chosen, load, undone }) => {
-        // An undo plays no out half of its own: the one that ran was the failed navigation's.
-        const started = { to: pathOf(location), at: performance.now(), load, loaded: false, undo: Boolean(undone), out: undone ? nav?.out : undefined };
-        const arrived = () => { started.loaded = true; };
+      start: guard(({ location, contextual, chosen, load, undone, turned }) => {
+        // An undo, or a navigation a press turned, plays no out half of its own: one has run already.
+        const before = undone || turned ? nav : null;
+        const started = { to: pathOf(location), at: performance.now(), loaded: false, undo: Boolean(undone), out: before?.out, landed: before?.landed ?? signalled() };
         const map = isObject(options.transitions) ? options.transitions : {};
         const keys = Object.keys(map).filter(key => key !== '_popstate');
 
+        if (turned) info(`the navigation to ${before?.to} turns to ${started.to}, which was pressed while ${before?.to} was still loading.`);
+
         nav = started;
-        load.then(arrived, arrived);
+        load.then(() => {
+          started.loaded = true;
+          if (nav === started) started.landed.resolve();
+        }, () => { started.loaded = true; });
 
         if (undone) {
           if (fallen) remember({ ...fallen, undone: true });
@@ -280,7 +293,7 @@ export function createDebug({ stall = 3000 } = {}) {
 
         const label = `${half}() of ${nameOf(transition)}`;
         const began = performance.now();
-        const ready = half === 'out' && nav ? nav.load.catch(() => {}) : Promise.resolve();
+        const ready = half === 'out' && nav ? nav.landed : Promise.resolve();
         let timer = null;
         let late = false;
         let over = false;
@@ -307,7 +320,7 @@ export function createDebug({ stall = 3000 } = {}) {
 
       miss: guard((url, response) => reasons.set(url, whyNot(response))),
 
-      fail: guard((error, location, undo) => {
+      fail: guard((error, location, undo, pressed) => {
         const to = pathOf(location);
         const why = typeof error === 'symbol'
           ? reasons.get(location.href.split('#')[0]) ?? 'the page could not be loaded.'
@@ -317,13 +330,17 @@ export function createDebug({ stall = 3000 } = {}) {
         remember(fallen);
         warn(undo
           ? `undoing the navigation failed too, so the browser was asked for ${to} and the page is unblocked as it stands: ${why}`
-          : `the navigation to ${to} fell back to a page load: ${why}`, RELOADS);
+          : `the navigation to ${to} fell back to a page load${pressed ? `, of ${pathOf(pressed)}, which was pressed since` : ''}: ${why}`, RELOADS);
+      }),
+
+      keep: guard((location, instead, handed) => {
+        info(handed
+          ? `the browser loads ${pathOf(location)} in place of ${fallen?.to}, which the last navigation fell back to.`
+          : `${pathOf(location)} is followed once the navigation${nav ? ` to ${nav.to}` : ''} ends${instead ? `, in place of ${pathOf(instead)}` : ''}.`);
       }),
 
       skip: guard(location => {
-        info(`ignored the navigation to ${pathOf(location)}: ${fallen && !nav?.undo
-          ? `the browser is still loading ${fallen.to}, which the last navigation fell back to`
-          : `the one to ${nav?.to} is still running`}. Wait for NAVIGATE_END, or check core.transitioning.`);
+        info(`ignored a click on the link to ${pathOf(location)}: the navigation to ${nav?.to} is still running, and the link is in the page it leaves, or leads nowhere.`);
       })
     };
   };

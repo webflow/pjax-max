@@ -9,8 +9,9 @@
  *   `data.to`.
  * - `next` (`out` only): a Promise for the incoming page, `{ url, slug,
  *   view, data, page }`, parsed but not yet in the document. It resolves as
- *   soon as the page is in hand (at once from the cache or a finished
- *   prefetch). If the page can't be loaded it stays pending while the
+ *   soon as the page and its Renderer's code are in hand (at once from the
+ *   cache or a finished prefetch), and the page it names is the one that
+ *   comes in. If the page can't be loaded it stays pending while the
  *   browser loads it instead, and should the browser not replace the page
  *   either, it resolves with the page the navigation left: that one comes
  *   back in, through the `in` of the instance whose `out` ran.
@@ -26,6 +27,11 @@
  * (`onComplete: done`), whatever GSAP hands it.
  * A half that does neither never finishes, and the navigation waits on it.
  * A half left out finishes at once, so a bare Transition is an instant swap.
+ *
+ * Another press while the next page is still loading sends the navigation
+ * to that one's page. `out` isn't played again: `next` resolves with the
+ * page that comes, and `in` brings it in on the same instance, with the
+ * `trigger` and `direction` of that press.
  *
  * One instance is created per navigation. When one transition drives both
  * halves (a `data-transition`, a key `choose` returned, a pathname or
