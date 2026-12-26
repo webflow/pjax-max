@@ -1,7 +1,7 @@
 /**
  * Diagnostics for development, as Core's `debug` option:
  *
- *   import { debug } from 'pjax-max/debug';
+ *   import { debug } from '@webflow/pjax-max/debug';
  *   new Core({ transitions, debug });
  *
  * They say, in the console, what would otherwise go wrong silently: an
@@ -110,7 +110,7 @@ function checkOptions(options, { Transition, Renderer }) {
   }
 
   if (options.head != null && typeof options.head !== 'function') {
-    warn('head takes a merge from \'pjax-max/head\': import { head } from \'pjax-max/head\' and pass it, or createHead({ attribute, rerunScripts }) for other settings. Anything else is ignored, so nothing outside the wrapper changes between pages.', IGNORED);
+    warn('head takes a merge from \'@webflow/pjax-max/head\': import { head } from \'@webflow/pjax-max/head\' and pass it, or createHead({ attribute, rerunScripts }) for other settings. Anything else is ignored, so nothing outside the wrapper changes between pages.', IGNORED);
   }
 
   if (pageEntrance != null) {

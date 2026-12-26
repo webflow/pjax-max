@@ -1,8 +1,8 @@
 /**
  * Head and body merging, as Core's `head` option:
  *
- *   import { Core } from 'pjax-max';
- *   import { head } from 'pjax-max/head';
+ *   import { Core } from '@webflow/pjax-max';
+ *   import { head } from '@webflow/pjax-max/head';
  *   new Core({ transitions, head });
  *
  * Keeps marked elements outside `[data-router-wrapper]` in step with each

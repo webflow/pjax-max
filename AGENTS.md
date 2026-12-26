@@ -59,9 +59,9 @@ Plain JavaScript in `src/`, ES2022 (private fields and methods), bundled by tsup
 - **`url.js`** — `toLocation` (the public location snapshot) and `withoutHash` (the cache key).
 - **`renderer.js`** — Base class holding page hooks. `add()` appends the incoming view and sets `this.view` to the live element; `update()` sets `document.title`. Core calls the four hooks directly.
 - **`transition.js`** — Base class plus `play(transition, half, context, watch)`, which resolves on `done()` or a returned thenable; `watch` is the diagnostics' hook, if any, and how their summary line knows which transitions ran (views carry no attributes for it). Base `out`/`in` are async; the default `in` removes `from`.
-- **`head.js`** — The third entry, `pjax-max/head`: cross-page `<head>`/`<body>` reconciliation, handed to Core as its `head` option. `createHead(options)` makes the merge; `head` is the default one.
+- **`head.js`** — The third entry, `@webflow/pjax-max/head`: cross-page `<head>`/`<body>` reconciliation, handed to Core as its `head` option. `createHead(options)` makes the merge; `head` is the default one.
 - **`scripts.js`** — `runScripts()`: runs inert scripts already in the document, in their places, as a page load would. Core's alone: it runs the head merge's scripts and the view's.
-- **`debug.js`** — The second entry, `pjax-max/debug`: development diagnostics, handed to Core as its `debug` option. Imports nothing.
+- **`debug.js`** — The second entry, `@webflow/pjax-max/debug`: development diagnostics, handed to Core as its `debug` option. Imports nothing.
 - **`pjax-max.d.ts`, `debug.d.ts`, `head.d.ts`** — Hand-written declarations, copied to `dist/` as `.d.ts` and `.d.cts` by the build.
 
 Outside `src/`:
@@ -169,6 +169,7 @@ The docs repo vendors `pjax-max.js` and its map by name, so the main entry must 
 
 ## Conventions
 
+- **Every change starts on a new branch off `main` and is finished as a pull request into `main`.** Nothing is committed to `main` itself. Make the branch before the first edit, from `main` as GitHub has it (fetch first).
 - **Comments in `src/` are for someone using the library, not someone maintaining it.** Keep the contract of each public symbol, behavior a signature doesn't show, and constraints on the caller's code. No history, no narration, no implementation rationale, no docs on private members. Rationale lives in Key Patterns above and is pinned by a named test before its comment is removed. The recipes in `skills/` are the exception: their comments carry the reasoning an agent needs to adapt them.
 - **The public contract lives in three places that change together:** `src/pjax-max.d.ts` (the full statement), `README.md`, and the JSDoc on public members in `src/`. `test/types/usage.ts` compiles against the declarations and `test/types.test.js` checks they cover the runtime surface.
 - **Recipes are the docs site's transitions, ported**, written for GSAP 3 only, with every duration in `recipes/timings.js`. A recipe is proven by `test/recipes.test.js` and by `npm run test:browser`, which runs the guide's own check script against `examples/recipes` in headless Chrome (it needs Chrome installed, so it isn't part of `npm test`). `test/skill.test.js` keeps the guide's links, numbers and pointers true, and the GSAP that the guide, the README and this file name GSAP 3, with no prerelease named.

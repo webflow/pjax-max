@@ -60,7 +60,7 @@ describe('off', () => {
     run({ debug: true });
 
     expect(warn).toHaveBeenCalledOnce();
-    expect(said(warn)).toContain('pjax-max/debug');
+    expect(said(warn)).toContain('@webflow/pjax-max/debug');
   });
 });
 
@@ -99,7 +99,7 @@ describe('options and markup', () => {
     ['a misspelt _popstate direction', { transitions: { _popstate: { backward: Transition } } }, '_popstate.backward is ignored'],
     ['onLeave that isn\'t an array', { onLeave: () => {} }, 'onLeave must be an array of functions'],
     ['pageEntrance given a function', { pageEntrance: () => {} }, 'pageEntrance must be an object'],
-    ['head given true', { head: true }, 'head takes a merge from \'pjax-max/head\''],
+    ['head given true', { head: true }, 'head takes a merge from \'@webflow/pjax-max/head\''],
     ['choose given a key', { choose: 'slide' }, 'choose must be a function'],
     ['a renderer class that doesn\'t extend Renderer', { renderers: { about: class {} } }, 'renderers.about is a class that doesn\'t extend Renderer']
   ])('%s is reported', (_, options, message) => {

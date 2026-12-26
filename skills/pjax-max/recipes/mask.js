@@ -1,4 +1,4 @@
-import { Transition } from 'pjax-max';
+import { Transition } from '@webflow/pjax-max';
 import { gsap } from 'gsap';
 import { INK, inkOf, layers } from './layers.js';
 import * as timings from './timings.js';

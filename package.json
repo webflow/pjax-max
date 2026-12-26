@@ -1,7 +1,10 @@
 {
-  "name": "pjax-max",
-  "version": "5.0.0",
+  "name": "@webflow/pjax-max",
+  "version": "5.0.1",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "description": "Lightweight PJAX library for page transitions",
   "homepage": "https://github.com/webflow/pjax-max#readme",

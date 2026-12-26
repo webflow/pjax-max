@@ -12,6 +12,7 @@ import * as timings from '../skills/pjax-max/recipes/timings.js';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const skill = join(root, 'skills', 'pjax-max');
 const read = (...path) => readFileSync(join(...path), 'utf8');
+const files = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => (entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)]));
 
 const pkg = JSON.parse(read(root, 'package.json'));
 const main = read(skill, 'SKILL.md');
@@ -32,6 +33,7 @@ describe('SKILL.md', () => {
   });
 
   test('names the version of the library it was written for', () => {
+    expect(field('library')).toBe(pkg.name);
     expect(field('library-version')).toBe(pkg.version);
   });
 
@@ -97,7 +99,7 @@ describe('what points into the guide', () => {
       expect(text.length, id).toBeGreaterThan(0);
       expect(proven === null || /^\d{4}-\d{2}-\d{2}$/.test(proven), `${id}.proven`).toBe(true);
 
-      for (const [, path] of text.matchAll(/node_modules\/pjax-max\/([\w./-]*\w)/g)) {
+      for (const [, path] of text.matchAll(/node_modules\/@webflow\/pjax-max\/([\w./-]*\w)/g)) {
         expect(existsSync(join(root, path)), `${id} names ${path}`).toBe(true);
       }
     }
@@ -153,12 +155,12 @@ describe('what points into the guide', () => {
     expect(blocks).toContain(snippet);
 
     // A path from the package's root, or else from the guide's.
-    const paths = [...snippet.matchAll(/`([\w./-]+\.\w+)`/g)].map(([, path]) => path);
+    const paths = [...snippet.matchAll(/`([\w@./-]+\.\w+)`/g)].map(([, path]) => path);
 
-    expect(paths).toContain('node_modules/pjax-max/skills/pjax-max/SKILL.md');
+    expect(paths).toContain('node_modules/@webflow/pjax-max/skills/pjax-max/SKILL.md');
 
     for (const path of paths) {
-      const file = path.startsWith('node_modules/pjax-max/') ? join(root, path.slice('node_modules/pjax-max/'.length)) : join(skill, path);
+      const file = path.startsWith('node_modules/@webflow/pjax-max/') ? join(root, path.slice('node_modules/@webflow/pjax-max/'.length)) : join(skill, path);
 
       expect(existsSync(file), `the snippet names ${path}`).toBe(true);
     }
@@ -167,7 +169,7 @@ describe('what points into the guide', () => {
   test('the README\'s TypeScript example is the one the type test compiles', () => {
     const [, example] = read(root, 'README.md').match(/```ts\n([\s\S]*?)```/);
 
-    expect(example.replace('\'pjax-max\'', '\'../../src/pjax-max.js\'')).toBe(read(root, 'test', 'types', 'readme.ts'));
+    expect(example.replace('\'@webflow/pjax-max\'','\'../../src/pjax-max.js\'')).toBe(read(root, 'test', 'types', 'readme.ts'));
   });
 
   test('every recipe the catalog links to is a file, and imports only what ships beside it', () => {
@@ -178,7 +180,7 @@ describe('what points into the guide', () => {
     for (const file of new Set(recipes)) {
       for (const [, from] of read(skill, 'recipes', file).matchAll(/from '([^']+)'/g)) {
         if (from.startsWith('.')) expect(existsSync(join(skill, 'recipes', from)), `${file} imports ${from}`).toBe(true);
-        else expect(['pjax-max', 'gsap'], `${file} imports ${from}`).toContain(from);
+        else expect(['@webflow/pjax-max', 'gsap'], `${file} imports ${from}`).toContain(from);
       }
     }
   });
@@ -195,9 +197,23 @@ describe('what points into the guide', () => {
   });
 });
 
-describe('the GSAP it is written for', () => {
-  const files = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => (entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)]));
+describe('the packages it names', () => {
+  // npm has the family's packages under @webflow/ only, and anyone can publish
+  // the short names: an agent sent to one could install someone else's.
+  const short = '(?:pjax-max|scrubreel|runway-scroll|viewlines|gridstone)';
+  const unscoped = new RegExp([
+    `\\b(?:from|import|require)\\s*\\(?\\s*['"\`]${short}(?=['"\`/])`,
+    `\\b(?:npm|pnpm|yarn|bun) (?:i|install|add)\\b[^\\n\`;,]*?\\s${short}(?![\\w/-])`,
+    `(?:unpkg\\.com|jsdelivr\\.net/npm|esm\\.sh|node_modules)/${short}(?![\\w-])`,
+    `(?<![\\w/@.-])${short}/\\w+`
+  ].join('|'), 'g');
 
+  test.each([join(root, 'README.md'), join(root, 'AGENTS.md'), ...files(join(root, 'src')), ...files(skill)].map(file => [file.slice(root.length + 1), file]))('%s names them under their scope', (_, file) => {
+    expect(readFileSync(file, 'utf8').match(unscoped)).toBeNull();
+  });
+});
+
+describe('the GSAP it is written for', () => {
   // GSAP 3, and only it: nothing an agent reads here names another GSAP, or
   // a prerelease.
   test.each([join(root, 'README.md'), join(root, 'AGENTS.md'), ...files(skill)].map(file => [file.slice(root.length + 1), file]))('%s names no GSAP but GSAP 3', (_, file) => {

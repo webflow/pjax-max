@@ -510,7 +510,7 @@ try {
 
   // Not for the fix run: it starts from the recipe's files, and may mend them its own way.
   if (evalName !== 'fix') {
-    const shipped = join(project, 'node_modules/pjax-max/skills/pjax-max/recipes');
+    const shipped = join(project, 'node_modules/@webflow/pjax-max/skills/pjax-max/recipes');
     const wanted = [slides ? 'slide.js' : overlaps ? 'overlap.js' : 'mask.js', 'entrance.js', 'timings.js'];
     const sources = readdirSync(project, { recursive: true })
       .filter(file => file.endsWith('.js') && !/(^|\/)(node_modules|dist)\//.test(file))

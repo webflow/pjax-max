@@ -113,18 +113,18 @@ for (const [config, pkg] of Object.entries(templates)) {
     ["  // Not async, and it returns nothing: done() is called part-way, by\n  // doneAt(), and the timeline plays on past it.\n", '']
   ].reduce((done, [from, to]) => swap(done, from, to), text));
 
-  // A baseline from before the diagnostics and pjax-max/head, one BASELINE
-  // names, has no diagnostics to import, and took head: true.
+  // A baseline from before the diagnostics and @webflow/pjax-max/head, one
+  // BASELINE names, has no diagnostics to import, and took head: true.
   if (config === 'without_skill') {
     const { exports = {} } = JSON.parse(execFileSync('tar', ['-xzOf', bare, 'package/package.json'], { encoding: 'utf8' }));
 
     edit(join(broken, 'src', 'main.js'), text => [
       ...(Object.hasOwn(exports, './debug') ? [] : [
-        ["import { debug } from 'pjax-max/debug';\n", ''],
+        ["import { debug } from '@webflow/pjax-max/debug';\n", ''],
         ['\n  // Diagnostics in the console, in development only.\n  debug: import.meta.env.DEV && debug\n', '\n']
       ]),
       ...(Object.hasOwn(exports, './head') ? [] : [
-        ["import { head } from 'pjax-max/head';\n", ''],
+        ["import { head } from '@webflow/pjax-max/head';\n", ''],
         ['  head,\n', '  head: true,\n']
       ])
     ].reduce((done, [from, to]) => swap(done, from, to), text));
